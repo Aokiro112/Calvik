@@ -16,22 +16,22 @@ export function ClosingFooter() {
               Windows with one command.
             </p>
           </div>
-          <a className="btn btn--primary btn--xl btn--wide" href="#install">
-            Install Calvik
+          <Link className="btn btn--primary btn--xl btn--wide" href="/docs">
+            Read Install &amp; Run Guide
             <svg className="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
               <path className="m-arrow__stem" d="M1 6h8" />
               <path className="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
             </svg>
-          </a>
+          </Link>
         </div>
 
         <div className="closing__links">
           <div className="grid">
             <div className="span-4 stack-4">
-              <a className="nav__logo" href="#top">
+              <Link className="nav__logo" href="/">
                 <span className="mark" data-mark="arc" aria-hidden="true" />
                 Calvik
-              </a>
+              </Link>
               <p className="footer__lede">
                 Voice and messaging orchestration for AI products.
               </p>
@@ -40,13 +40,13 @@ export function ClosingFooter() {
               <h3>Product</h3>
               <ul>
                 <li>
-                  <a href="#console">Console</a>
+                  <Link href="/#console">Console</Link>
                 </li>
                 <li>
-                  <a href="#features">Four layers</a>
+                  <Link href="/#features">Four layers</Link>
                 </li>
                 <li>
-                  <a href="#voice-ai">Voice AI</a>
+                  <Link href="/#voice-ai">Voice AI</Link>
                 </li>
               </ul>
             </div>
@@ -54,13 +54,13 @@ export function ClosingFooter() {
               <h3>Stack</h3>
               <ul>
                 <li>
-                  <a href="#stack">Core backend</a>
+                  <Link href="/#stack">Core backend</Link>
                 </li>
                 <li>
-                  <a href="#stack">Infrastructure</a>
+                  <Link href="/#stack">Infrastructure</Link>
                 </li>
                 <li>
-                  <a href="#stack">LiveKit SIP</a>
+                  <Link href="/#stack">LiveKit SIP</Link>
                 </li>
               </ul>
             </div>
@@ -68,13 +68,13 @@ export function ClosingFooter() {
               <h3>Deployment</h3>
               <ul>
                 <li>
-                  <a href="#install">One-line install</a>
+                  <Link href="/docs">Install &amp; Run Guide</Link>
                 </li>
                 <li>
-                  <a href="#install">Docker Compose</a>
+                  <Link href="/#install">One-line install</Link>
                 </li>
                 <li>
-                  <a href="#faq">Carrier &amp; licensing</a>
+                  <Link href="/#faq">Carrier &amp; licensing</Link>
                 </li>
               </ul>
             </div>
@@ -82,10 +82,10 @@ export function ClosingFooter() {
               <h3>Company</h3>
               <ul>
                 <li>
-                  <a href="#faq">Questions</a>
+                  <Link href="/#faq">Questions</Link>
                 </li>
                 <li>
-                  <a href="#contact">Contact</a>
+                  <Link href="/#contact">Contact</Link>
                 </li>
               </ul>
             </div>

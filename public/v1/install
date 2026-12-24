@@ -129,11 +129,8 @@ else
   TARBALL_URL="${CALVIK_REPO}/archive/refs/heads/main.tar.gz"
   info "Downloading $TARBALL_URL"
   curl -fsSL "$TARBALL_URL" -o "$TMP_SRC/calvik.tar.gz"
-  mkdir -p "$CALVIK_HOME/src"
-  tar -xzf "$TMP_SRC/calvik.tar.gz" --strip-components=1 -C "$CALVIK_HOME/src"
-  cp -f "$CALVIK_HOME/src/docker-compose.yml" "$CALVIK_HOME/docker-compose.yml"
-  cp -rf "$CALVIK_HOME/src/deploy" "$CALVIK_HOME/"
-  SRC_DIR="$CALVIK_HOME/src"
+  tar -xzf "$TMP_SRC/calvik.tar.gz" --strip-components=1 -C "$CALVIK_HOME"
+  SRC_DIR="$CALVIK_HOME"
 fi
 ok "Workspace & Compose manifests ready"
 
@@ -163,14 +160,22 @@ else
 #!/usr/bin/env sh
 set -eu
 HOME_DIR="$CALVIK_HOME"
+COMPOSE="docker compose --project-directory \$HOME_DIR -f \$HOME_DIR/docker-compose.yml --env-file \$HOME_DIR/.env"
 case "\${1:-help}" in
-  up) shift; exec docker compose -f "\$HOME_DIR/docker-compose.yml" --env-file "\$HOME_DIR/.env" up -d postgres redis nats minio livekit "\$@" ;;
-  down) shift; exec docker compose -f "\$HOME_DIR/docker-compose.yml" --env-file "\$HOME_DIR/.env" down "\$@" ;;
-  status) exec docker compose -f "\$HOME_DIR/docker-compose.yml" ps ;;
-  logs) shift; exec docker compose -f "\$HOME_DIR/docker-compose.yml" logs -f "\$@" ;;
-  doctor) docker compose -f "\$HOME_DIR/docker-compose.yml" ps && curl -fsS http://127.0.0.1:8080/readyz || true ;;
-  uninstall) exec docker compose -f "\$HOME_DIR/docker-compose.yml" down "\${2:-}" ;;
-  *) echo "calvik wrapper installed at \$HOME_DIR (install Rust or tag a GitHub Release for full subcommands)" ;;
+  up)
+    shift
+    if [ "\${1:-}" = "--full" ]; then
+      shift
+      exec \$COMPOSE --profile full up -d "\$@"
+    fi
+    exec \$COMPOSE up -d postgres redis nats minio livekit "\$@"
+    ;;
+  down) shift; exec \$COMPOSE down "\$@" ;;
+  status) exec \$COMPOSE ps ;;
+  logs) shift; exec \$COMPOSE logs -f --tail 100 "\$@" ;;
+  doctor) \$COMPOSE ps && curl -fsS http://127.0.0.1:8080/readyz || true ;;
+  uninstall) exec \$COMPOSE down "\${2:-}" ;;
+  *) echo "Calvik CLI wrapper (\$HOME_DIR). Usage: calvik {up [--full]|down|status|logs|doctor|uninstall}" ;;
 esac
 EOF
   chmod +x "$CALVIK_BIN_DIR/calvik"
@@ -198,4 +203,5 @@ fi
 printf "\n${BOLD}${GREEN}Calvik installed successfully!${RESET}\n"
 printf "  Install dir : %s\n" "$CALVIK_HOME"
 printf "  CLI binary  : %s\n" "$CALVIK_BIN_DIR/calvik"
-printf "  Next step   : export PATH=\"%s:\$PATH\" && calvik doctor\n\n" "$CALVIK_BIN_DIR"
+printf "  Start full  : export PATH=\"%s:\$PATH\" && calvik up --full\n" "$CALVIK_BIN_DIR"
+printf "  Verify      : calvik doctor\n\n"

@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export function HeroCollage() {
   return (
     <section
@@ -19,13 +21,13 @@ export function HeroCollage() {
               WebSockets with a Postgres ledger.
             </p>
             <div className="btn-row">
-              <a className="btn btn--primary" href="#install">
-                Install Calvik
+              <Link className="btn btn--primary" href="/docs">
+                Install &amp; Run Guide
                 <svg className="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
                   <path className="m-arrow__stem" d="M1 6h8" />
                   <path className="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
                 </svg>
-              </a>
+              </Link>
               <a className="btn btn--secondary" href="#stack">
                 See architecture
               </a>

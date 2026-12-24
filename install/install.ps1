@@ -77,8 +77,9 @@ try {
     $ExtractDir = Join-Path $TempDir "src"
     Expand-Archive -Path $SrcZip -DestinationPath $ExtractDir -Force
     $RootSub = Get-ChildItem -Path $ExtractDir -Directory | Select-Object -First 1
-    Copy-Item -Path (Join-Path $RootSub.FullName "docker-compose.yml") -Destination (Join-Path $CalvikHome "docker-compose.yml") -Force
-    Copy-Item -Path (Join-Path $RootSub.FullName "deploy") -Destination $CalvikHome -Recurse -Force
+    Get-ChildItem -Path $RootSub.FullName -Force | ForEach-Object {
+        Copy-Item -Path $_.FullName -Destination (Join-Path $CalvikHome $_.Name) -Recurse -Force
+    }
 
     # Try downloading prebuilt checksum-verified release binary; fall back to local Cargo or PowerShell Docker launcher
     $AssetUrl = "$CalvikRepo/releases/latest/download/calvik-windows-amd64.zip"
@@ -104,7 +105,24 @@ try {
     if (-not $Downloaded) {
         @"
 @echo off
-powershell -NoProfile -Command "& { docker compose -f '$CalvikHome\docker-compose.yml' --env-file '$CalvikHome\.env' %* }"
+setlocal
+set "HOME_DIR=$CalvikHome"
+if "%~1"=="up" (
+  if "%~2"=="--full" (
+    docker compose --project-directory "%HOME_DIR%" -f "%HOME_DIR%\docker-compose.yml" --env-file "%HOME_DIR%\.env" --profile full up -d
+  ) else (
+    docker compose --project-directory "%HOME_DIR%" -f "%HOME_DIR%\docker-compose.yml" --env-file "%HOME_DIR%\.env" up -d postgres redis nats minio livekit
+  )
+) else if "%~1"=="status" (
+  docker compose --project-directory "%HOME_DIR%" -f "%HOME_DIR%\docker-compose.yml" --env-file "%HOME_DIR%\.env" ps
+) else if "%~1"=="doctor" (
+  docker compose --project-directory "%HOME_DIR%" -f "%HOME_DIR%\docker-compose.yml" --env-file "%HOME_DIR%\.env" ps
+  curl -fsS http://127.0.0.1:8080/readyz
+) else if "%~1"=="uninstall" (
+  docker compose --project-directory "%HOME_DIR%" -f "%HOME_DIR%\docker-compose.yml" --env-file "%HOME_DIR%\.env" down
+) else (
+  docker compose --project-directory "%HOME_DIR%" -f "%HOME_DIR%\docker-compose.yml" --env-file "%HOME_DIR%\.env" %*
+)
 "@ | Set-Content -Path (Join-Path $BinDir "calvik.cmd") -Encoding ASCII
     }
 } finally {
@@ -126,4 +144,5 @@ try {
 
 Write-Host "`nCalvik installed and infrastructure started!" -ForegroundColor Green
 Write-Host "  Install dir : $CalvikHome"
-Write-Host "  Next step   : Open a new PowerShell window and run 'calvik ps'`n"
+Write-Host "  Start full  : Open a new PowerShell window and run 'calvik up --full'"
+Write-Host "  Verify      : calvik doctor`n"
