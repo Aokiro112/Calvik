@@ -12,12 +12,12 @@ export function ClosingFooter() {
           <div className="section-head">
             <h2 id="close-h">Deploy Calvik on your stack</h2>
             <p>
-              Start in the evaluation sandbox or request the Docker bundle for
-              your Linux VPS.
+              Run the full self-hosted communications stack on Linux, macOS, or
+              Windows with one command.
             </p>
           </div>
-          <a className="btn btn--primary btn--xl btn--wide" href="#access">
-            Request API access
+          <a className="btn btn--primary btn--xl btn--wide" href="#install">
+            Install Calvik
             <svg className="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
               <path className="m-arrow__stem" d="M1 6h8" />
               <path className="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
@@ -71,13 +71,10 @@ export function ClosingFooter() {
                   <a href="#install">One-line install</a>
                 </li>
                 <li>
-                  <a href="#pricing">Cloud Sandbox</a>
+                  <a href="#install">Docker Compose</a>
                 </li>
                 <li>
-                  <a href="#pricing">Linux VPS</a>
-                </li>
-                <li>
-                  <a href="#access">API access</a>
+                  <a href="#faq">Carrier &amp; licensing</a>
                 </li>
               </ul>
             </div>

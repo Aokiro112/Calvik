@@ -149,33 +149,20 @@
   transition: none !important;
 }
 
-/* Pricing & FAQ checklist panels */
-#pricing .ui-checks,
+/* FAQ checklist panel */
 #faq .ui-checks {
   width: 100%;
 }
-#pricing .ui-check.is-done .ui-check__label,
 #faq .ui-check.is-done .ui-check__label {
   text-decoration: none;
   color: var(--ink);
 }
 
-/* Access split form & snippet container */
-.access-card {
-  background: var(--surface);
-  padding: 28px;
-  border-radius: var(--r-lg);
-  border: 1px solid var(--line);
-}
-#access .ui-code {
-  width: 100%;
-}
 #install .ui-code,
 #install .ui-term {
   width: 100%;
 }
-#install .ui-code__pre,
-#access .ui-code__pre {
+#install .ui-code__pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   overflow-x: visible;
@@ -216,9 +203,6 @@
     --ratio: 0px;
     min-height: 460px;
   }
-  #pricing .card--plan {
-    padding: 24px;
-  }
 }
 
 @media (max-width: 1023px) {
@@ -243,9 +227,6 @@
     border-top: 1px solid var(--u-line);
   }
   #features {
-    --h: 2;
-  }
-  #pricing {
     --h: 2;
   }
 }
@@ -282,45 +263,16 @@
   #stack {
     --hm: 2;
   }
-  #pricing {
-    --hm: 2;
-  }
-  #pricing .grid {
-    gap: 12px;
-  }
-  #pricing .stack-5 {
-    gap: 8px;
-  }
-  #pricing .ui-checks__head {
-    padding: 8px 12px;
-  }
-  #pricing .ui-check {
-    padding: 6px 12px;
-  }
-  #pricing .card--plan {
-    padding: 14px;
-    gap: 6px;
-  }
-  #pricing .rows li {
-    padding-block: 4px;
-    min-height: 28px;
-  }
   #install {
     --hm: 2;
   }
   #install .grid {
     gap: 14px;
   }
-  #access {
-    --hm: 2;
-  }
   #faq {
     --hm: 2;
   }
   #faq .faq__item {
     padding-block: 24px;
-  }
-  .access-card {
-    padding: 24px;
   }
 }
