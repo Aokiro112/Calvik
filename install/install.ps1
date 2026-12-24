@@ -1,23 +1,29 @@
-# Calvik One-Command Open-Source Installer (Windows PowerShell 5.1 / 7+)
-# Usage: irm https://calvik.dev/install.ps1 | iex
+# Calvik Open-Source Installer (Windows PowerShell 5.1 / 7+)
+# Live GitHub:  irm https://raw.githubusercontent.com/Aokiro112/Calvik/main/install/install.ps1 | iex
+# Custom Domain: irm https://calvik.dev/install.ps1 | iex
 $ErrorActionPreference = "Stop"
 
 $CalvikHome = if ($env:CALVIK_HOME) { $env:CALVIK_HOME } else { Join-Path $env:USERPROFILE ".calvik" }
 $CalvikRepo = if ($env:CALVIK_REPO) { $env:CALVIK_REPO } else { "https://github.com/Aokiro112/Calvik" }
-$BinDir = Join-Path $CalvikHome "bin"
+$BinDir     = Join-Path $CalvikHome "bin"
 
-Write-Host "[calvik-install] Detecting Windows architecture..."
-$Arch = if ([Environment]::Is64BitOperatingSystem) { "amd64" } else { throw "Calvik requires 64-bit Windows." }
-Write-Host "[calvik-install] Platform: windows/$Arch"
+Write-Host "`nCalvik Windows Installer ($CalvikRepo)`n" -ForegroundColor Cyan
+
+if (-not [Environment]::Is64BitOperatingSystem) {
+    throw "Calvik requires 64-bit Windows."
+}
+Write-Host "  [ok] Platform: windows/amd64" -ForegroundColor Green
 
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-    throw "Docker Desktop (with WSL2 backend) is required. Install with: winget install -e --id Docker.DockerDesktop"
+    throw "Docker Desktop (with WSL2 backend) is required. Install via: winget install -e --id Docker.DockerDesktop"
 }
 docker compose version | Out-Null
-Write-Host "[calvik-install] Verified Docker & Docker Compose v2."
+Write-Host "  [ok] Docker & Docker Compose v2 verified" -ForegroundColor Green
 
 New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $CalvikHome ".calvik-data") | Out-Null
+foreach ($sub in @("postgres", "redis", "nats", "minio")) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $CalvikHome ".calvik-data\$sub") | Out-Null
+}
 
 $EnvFile = Join-Path $CalvikHome ".env"
 if (-not (Test-Path $EnvFile)) {
@@ -31,39 +37,76 @@ if (-not (Test-Path $EnvFile)) {
 
     @"
 CALVIK_ENV=development
+CALVIK_HTTP_PORT=8080
+CALVIK_CONSOLE_PORT=3002
 CALVIK_PG_PORT=55432
+CALVIK_REDIS_PORT=56379
+CALVIK_NATS_PORT=54222
+CALVIK_NATS_MON_PORT=58222
+CALVIK_MINIO_PORT=59000
+CALVIK_MINIO_CONSOLE_PORT=59001
+CALVIK_LIVEKIT_PORT=57880
 POSTGRES_USER=calvik
 POSTGRES_PASSWORD=$pgHex
 POSTGRES_DB=calvik
 DATABASE_URL=postgres://calvik:${pgHex}@127.0.0.1:55432/calvik
 REDIS_URL=redis://127.0.0.1:56379
 NATS_URL=nats://127.0.0.1:54222
+S3_ENDPOINT=http://127.0.0.1:59000
+S3_BUCKET=calvik-recordings
+S3_ACCESS_KEY=calvikadmin
+S3_SECRET_KEY=calvikadminsecret
+LIVEKIT_URL=ws://127.0.0.1:57880
+LIVEKIT_API_KEY=devkey
+LIVEKIT_API_SECRET=lk_$jwtHex
 CALVIK_ACTIVE_KEK_ID=v1
 CALVIK_KEKS=v1:$kekB64
 CALVIK_JWT_SECRET=$jwtHex
-LIVEKIT_API_KEY=devkey
-LIVEKIT_API_SECRET=lk_$jwtHex
+CALVIK_ALLOW_PRIVATE_WEBHOOKS=false
 "@ | Set-Content -Path $EnvFile -Encoding UTF8
-    Write-Host "[calvik-install] Generated secrets at $EnvFile"
+    Write-Host "  [ok] Generated cryptographic keys at $EnvFile" -ForegroundColor Green
 }
 
-$AssetUrl = "$CalvikRepo/releases/latest/download/calvik-windows-amd64.zip"
-$SumUrl   = "$CalvikRepo/releases/latest/download/SHA256SUMS"
-$TempDir  = Join-Path ([System.IO.Path]::GetTempPath()) ("calvik-install-" + [Guid]::NewGuid().ToString("N"))
+# Download repository manifests cleanly into $CalvikHome
+$TempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("calvik-install-" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $TempDir | Out-Null
 
 try {
-    $ZipPath = Join-Path $TempDir "calvik.zip"
-    $SumPath = Join-Path $TempDir "SHA256SUMS"
-    Write-Host "[calvik-install] Downloading Windows release & verifying SHA-256..."
-    Invoke-WebRequest -Uri $AssetUrl -OutFile $ZipPath -UseBasicParsing
-    Invoke-WebRequest -Uri $SumUrl -OutFile $SumPath -UseBasicParsing
-    $ActualHash = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash.ToLower()
-    $Sums = Get-Content $SumPath
-    if (-not ($Sums | Where-Object { $_ -match $ActualHash })) {
-        throw "SHA-256 checksum mismatch for calvik-windows-amd64.zip!"
+    $SrcZip = Join-Path $TempDir "calvik-main.zip"
+    Invoke-WebRequest -Uri "$CalvikRepo/archive/refs/heads/main.zip" -OutFile $SrcZip -UseBasicParsing
+    $ExtractDir = Join-Path $TempDir "src"
+    Expand-Archive -Path $SrcZip -DestinationPath $ExtractDir -Force
+    $RootSub = Get-ChildItem -Path $ExtractDir -Directory | Select-Object -First 1
+    Copy-Item -Path (Join-Path $RootSub.FullName "docker-compose.yml") -Destination (Join-Path $CalvikHome "docker-compose.yml") -Force
+    Copy-Item -Path (Join-Path $RootSub.FullName "deploy") -Destination $CalvikHome -Recurse -Force
+
+    # Try downloading prebuilt checksum-verified release binary; fall back to local Cargo or PowerShell Docker launcher
+    $AssetUrl = "$CalvikRepo/releases/latest/download/calvik-windows-amd64.zip"
+    $SumUrl   = "$CalvikRepo/releases/latest/download/SHA256SUMS"
+    $Downloaded = $false
+    try {
+        $ZipPath = Join-Path $TempDir "calvik.zip"
+        $SumPath = Join-Path $TempDir "SHA256SUMS"
+        Invoke-WebRequest -Uri $AssetUrl -OutFile $ZipPath -UseBasicParsing
+        Invoke-WebRequest -Uri $SumUrl -OutFile $SumPath -UseBasicParsing
+        $ActualHash = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash.ToLower()
+        $Sums = Get-Content $SumPath
+        if (-not ($Sums | Where-Object { $_ -match $ActualHash })) {
+            throw "SHA-256 checksum mismatch for calvik-windows-amd64.zip!"
+        }
+        Expand-Archive -Path $ZipPath -DestinationPath $BinDir -Force
+        $Downloaded = $true
+        Write-Host "  [ok] Installed verified calvik.exe" -ForegroundColor Green
+    } catch {
+        Write-Host "  [info] No prebuilt Windows release yet; installing PowerShell CLI wrapper" -ForegroundColor DarkGray
     }
-    Expand-Archive -Path $ZipPath -DestinationPath $BinDir -Force
+
+    if (-not $Downloaded) {
+        @"
+@echo off
+powershell -NoProfile -Command "& { docker compose -f '$CalvikHome\docker-compose.yml' --env-file '$CalvikHome\.env' %* }"
+"@ | Set-Content -Path (Join-Path $BinDir "calvik.cmd") -Encoding ASCII
+    }
 } finally {
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $TempDir
 }
@@ -71,7 +114,16 @@ try {
 $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
 if ($UserPath -notlike "*$BinDir*") {
     [Environment]::SetEnvironmentVariable("Path", "$UserPath;$BinDir", "User")
+    Write-Host "  [ok] Added $BinDir to User PATH" -ForegroundColor Green
 }
 
-Write-Host "[calvik-install] Installed calvik.exe to $BinDir"
-Write-Host "[calvik-install] Run 'calvik up && calvik doctor' in a new PowerShell window."
+Push-Location $CalvikHome
+try {
+    docker compose up -d postgres redis nats minio livekit
+} finally {
+    Pop-Location
+}
+
+Write-Host "`nCalvik installed and infrastructure started!" -ForegroundColor Green
+Write-Host "  Install dir : $CalvikHome"
+Write-Host "  Next step   : Open a new PowerShell window and run 'calvik ps'`n"

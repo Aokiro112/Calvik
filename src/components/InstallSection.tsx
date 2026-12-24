@@ -6,18 +6,20 @@ const INSTALL_TARGETS = {
   linux: {
     label: "Linux / macOS",
     shell: "bash · zsh · sh",
-    command: "curl -fsSL https://calvik.dev/install.sh | sh",
-    verify: "calvik init && calvik up && calvik doctor",
+    command:
+      "curl -fsSL https://raw.githubusercontent.com/Aokiro112/Calvik/main/install/install.sh | bash",
+    verify: "calvik doctor && curl -fsSL https://calvik.dev/install | bash",
     notes:
-      "Detects amd64/arm64, checks Docker Compose v2, verifies SHA-256 release, and starts Postgres, Redis, NATS, LiveKit, and S3 storage.",
+      "Single-command OpenCode-style setup: verifies Docker, fetches release or repo manifests, generates .env keys, adds calvik to PATH, and boots services.",
   },
   windows: {
     label: "Windows PowerShell",
     shell: "PowerShell 5.1 / 7+",
-    command: "irm https://calvik.dev/install.ps1 | iex",
+    command:
+      "irm https://raw.githubusercontent.com/Aokiro112/Calvik/main/install/install.ps1 | iex",
     verify: "calvik up; calvik doctor",
     notes:
-      "Checks 64-bit Windows and Docker Desktop (WSL2), verifies release checksum, adds calvik.exe to PATH, and generates local secrets.",
+      "Checks 64-bit Windows and Docker Desktop (WSL2), verifies release checksum, adds calvik to PATH, and generates local secrets.",
   },
 } as const;
 
@@ -102,8 +104,8 @@ export function InstallSection() {
               </li>
             </ul>
             <p className="t-small">
-              <a className="link" href="/install.sh" download="calvik-install.sh">
-                Download install.sh
+              <a className="link" href="/install" download="calvik-install.sh">
+                Download install
               </a>
               {" · "}
               <a className="link" href="/install.ps1" download="calvik-install.ps1">

@@ -6,9 +6,14 @@ Read [ARCHITECTURE.md](./ARCHITECTURE.md) for the full system design, database s
 
 ## One-Command Installer
 
-- **Linux / macOS:**
+- **Linux / macOS (works right now directly from GitHub):**
   ```sh
-  curl -fsSL https://raw.githubusercontent.com/Aokiro112/Calvik/main/install/install.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/Aokiro112/Calvik/main/install/install.sh | bash
+  ```
+  When hosted on your custom domain (e.g. Cloudflare Pages / Vercel / Caddy), the short extensionless endpoints also serve directly:
+  ```sh
+  curl -fsSL https://calvik.dev/install | bash
+  # or versioned: curl -fsSL https://calvik.dev/v1/install | bash
   ```
 - **Windows (PowerShell):**
   ```powershell
