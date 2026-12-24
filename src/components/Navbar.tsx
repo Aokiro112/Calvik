@@ -1,8 +1,61 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
 export function Navbar() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [productExpanded, setProductExpanded] = useState(false);
+  const navRef = useRef<HTMLElement | null>(null);
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    document.body.classList.toggle("nav-locked", menuOpen);
+    return () => {
+      document.body.classList.remove("nav-locked");
+    };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (menuOpen) {
+        setMenuOpen(false);
+        toggleRef.current?.focus();
+      } else if (navRef.current?.contains(document.activeElement)) {
+        (document.activeElement as HTMLElement | null)?.blur();
+      }
+    }
+    const mq = window.matchMedia("(min-width: 1024px)");
+    function onMediaChange(e: MediaQueryListEvent) {
+      if (e.matches) {
+        setMenuOpen(false);
+        setProductExpanded(false);
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    mq.addEventListener("change", onMediaChange);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      mq.removeEventListener("change", onMediaChange);
+    };
+  }, [menuOpen]);
+
+  function handleNavClick(e: React.MouseEvent<HTMLElement>) {
+    if (!menuOpen) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("a[href]")) {
+      setMenuOpen(false);
+    }
+  }
+
   return (
-    <header className="nav">
+    <header
+      ref={navRef}
+      className={`nav${menuOpen ? " is-open" : ""}`}
+      data-nav-managed="react"
+      onClick={handleNavClick}
+    >
       <div className="wrap nav__bar">
         <a className="skip-link" href="#top">
           Skip to content
@@ -12,7 +65,7 @@ export function Navbar() {
           Calvik
         </Link>
         <nav className="nav__links" aria-label="Main">
-          <div className="nav__item">
+          <div className={`nav__item${productExpanded ? " is-expanded" : ""}`}>
             <Link className="nav__link" href="/#console">
               Product{" "}
               <svg className="chev" viewBox="0 0 12 12" aria-hidden="true">
@@ -26,6 +79,24 @@ export function Navbar() {
                 />
               </svg>
             </Link>
+            <button
+              className="nav__expand"
+              type="button"
+              aria-label="Show Product links"
+              aria-expanded={productExpanded}
+              onClick={() => setProductExpanded((prev) => !prev)}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M4 6l4 4 4-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
             <div className="nav__menu">
               <div className="wrap grid">
                 <div className="menu-col span-3">
@@ -137,19 +208,32 @@ export function Navbar() {
           </Link>
         </div>
         <button
+          ref={toggleRef}
           className="nav__toggle"
           type="button"
-          aria-expanded="false"
+          aria-expanded={menuOpen}
           aria-label="Menu"
+          onClick={() => setMenuOpen((prev) => !prev)}
         >
-          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-            <path
-              d="M2 5h14M2 13h14"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-          </svg>
+          {menuOpen ? (
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+              <path
+                d="M4 4l10 10M14 4L4 14"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+          ) : (
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+              <path
+                d="M2 5h14M2 13h14"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+          )}
         </button>
       </div>
     </header>
