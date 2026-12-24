@@ -1,24 +1,10 @@
 import Link from "next/link";
+import { Navbar } from "@/components/Navbar";
 
 export default function PrivacyPage() {
   return (
     <>
-      <header className="nav">
-        <div className="wrap nav__bar">
-          <a className="skip-link" href="#top">
-            Skip to content
-          </a>
-          <Link className="nav__logo" href="/">
-            <span className="mark" data-mark="arc" aria-hidden="true" />
-            Calvik
-          </Link>
-          <div className="nav__actions">
-            <Link className="btn btn--primary" href="/docs">
-              Install &amp; Run
-            </Link>
-          </div>
-        </div>
-      </header>
+      <Navbar />
       <main id="top">
         <section className="section" aria-labelledby="privacy-h">
           <div className="wrap">
