@@ -6,12 +6,14 @@
 # Rust build artifacts
 target/
 
-# Node & Next.js builds
+# Node & Next.js builds & Cloudflare Wrangler local state
 node_modules/
 apps/*/node_modules/
 .next/
 apps/*/.next/
 out/
+.wrangler/
+.dev.vars
 
 # Local runtime, user reference assets & skill cache (excluded from OSS repo)
 .calvik-data/
