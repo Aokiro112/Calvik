@@ -51,9 +51,9 @@ export function Navbar() {
                     Tech stack
                     <span>Rust, PostgreSQL, Next.js, Docker</span>
                   </a>
-                  <a href="#pricing">
-                    Deployment modes
-                    <span>Cloud sandbox or Linux VPS</span>
+                  <a href="#install">
+                    One-line CLI install
+                    <span>Linux, macOS &amp; Windows setup</span>
                   </a>
                 </div>
                 <a className="menu-card span-3 start-10" href="#features">
@@ -113,11 +113,6 @@ export function Navbar() {
             </a>
           </div>
           <div className="nav__item">
-            <a className="nav__link" href="#pricing">
-              Deployment
-            </a>
-          </div>
-          <div className="nav__item">
             <a className="nav__link" href="#faq">
               Questions
             </a>
@@ -130,8 +125,8 @@ export function Navbar() {
           >
             Console
           </a>
-          <a className="btn btn--primary" href="#access">
-            Request API access
+          <a className="btn btn--primary" href="#install">
+            Install Calvik
           </a>
         </div>
         <button

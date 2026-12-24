@@ -20,7 +20,7 @@ const FAQ_ITEMS = [
 export function FaqSection() {
   return (
     <section
-      className="section ground-surface"
+      className="section"
       id="faq"
       aria-labelledby="faq-h"
     >
@@ -33,8 +33,8 @@ export function FaqSection() {
               metering.
             </p>
             <p>
-              <a className="link" href="#access">
-                Contact engineering
+              <a className="link" href="#install">
+                Install Calvik CLI
               </a>
             </p>
             <div className="ui ui-panel ui-checks" data-ui="checklist" data-ui-still="">

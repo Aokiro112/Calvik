@@ -13,8 +13,8 @@ export default function TermsPage() {
             Calvik
           </Link>
           <div className="nav__actions">
-            <Link className="btn btn--primary" href="/#access">
-              Request API access
+            <Link className="btn btn--primary" href="/#install">
+              Install Calvik
             </Link>
           </div>
         </div>
