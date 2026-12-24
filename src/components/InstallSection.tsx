@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 const INSTALL_TARGETS = {
@@ -104,6 +105,10 @@ export function InstallSection() {
               </li>
             </ul>
             <p className="t-small">
+              <Link className="link" href="/docs">
+                Read full install &amp; run guide
+              </Link>
+              {" · "}
               <a className="link" href="/install" download="calvik-install.sh">
                 Download install
               </a>

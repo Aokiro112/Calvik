@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export function Navbar() {
   return (
     <header className="nav">
@@ -5,13 +7,13 @@ export function Navbar() {
         <a className="skip-link" href="#top">
           Skip to content
         </a>
-        <a className="nav__logo" href="#top">
+        <Link className="nav__logo" href="/">
           <span className="mark" data-mark="arc" aria-hidden="true" />
           Calvik
-        </a>
+        </Link>
         <nav className="nav__links" aria-label="Main">
           <div className="nav__item">
-            <a className="nav__link" href="#console">
+            <Link className="nav__link" href="/#console">
               Product{" "}
               <svg className="chev" viewBox="0 0 12 12" aria-hidden="true">
                 <path
@@ -23,40 +25,40 @@ export function Navbar() {
                   strokeLinejoin="round"
                 />
               </svg>
-            </a>
+            </Link>
             <div className="nav__menu">
               <div className="wrap grid">
                 <div className="menu-col span-3">
                   <p className="t-label">Orchestration</p>
-                  <a href="#console">
+                  <Link href="/#console">
                     Tenant console
                     <span>Sessions, calls, and callbacks</span>
-                  </a>
-                  <a href="#features">
+                  </Link>
+                  <Link href="/#features">
                     Outbox and queues
                     <span>NATS JetStream retries and DLQ</span>
-                  </a>
-                  <a href="#voice-ai">
+                  </Link>
+                  <Link href="/#voice-ai">
                     LiveKit SIP bridge
                     <span>PSTN calls to Python agents</span>
-                  </a>
+                  </Link>
                 </div>
                 <div className="menu-col span-3">
                   <p className="t-label">Governance</p>
-                  <a href="#features">
+                  <Link href="/#features">
                     Usage ledger
                     <span>Append-only metering and caps</span>
-                  </a>
-                  <a href="#stack">
+                  </Link>
+                  <Link href="/#stack">
                     Tech stack
                     <span>Rust, PostgreSQL, Next.js, Docker</span>
-                  </a>
-                  <a href="#install">
-                    One-line CLI install
-                    <span>Linux, macOS &amp; Windows setup</span>
-                  </a>
+                  </Link>
+                  <Link href="/docs">
+                    Install &amp; run guide
+                    <span>One-line CLI, Docker &amp; source dev</span>
+                  </Link>
                 </div>
-                <a className="menu-card span-3 start-10" href="#features">
+                <Link className="menu-card span-3 start-10" href="/#features">
                   <div className="panel">
                     <div className="stage stage--fade-br">
                       <div
@@ -98,24 +100,29 @@ export function Navbar() {
                   </div>
                   <span className="t-card">Idempotent webhooks</span>
                   <span className="t-small muted">HMAC-signed delivery and DLQ replay</span>
-                </a>
+                </Link>
               </div>
             </div>
           </div>
           <div className="nav__item">
-            <a className="nav__link" href="#stack">
+            <Link className="nav__link" href="/#stack">
               Stack
-            </a>
+            </Link>
           </div>
           <div className="nav__item">
-            <a className="nav__link" href="#install">
+            <Link className="nav__link" href="/#install">
               Install
-            </a>
+            </Link>
           </div>
           <div className="nav__item">
-            <a className="nav__link" href="#faq">
+            <Link className="nav__link" href="/docs">
+              Docs
+            </Link>
+          </div>
+          <div className="nav__item">
+            <Link className="nav__link" href="/#faq">
               Questions
-            </a>
+            </Link>
           </div>
         </nav>
         <div className="nav__actions">
@@ -125,9 +132,9 @@ export function Navbar() {
           >
             Console
           </a>
-          <a className="btn btn--primary" href="#install">
-            Install Calvik
-          </a>
+          <Link className="btn btn--primary" href="/docs">
+            Install &amp; Run
+          </Link>
         </div>
         <button
           className="nav__toggle"

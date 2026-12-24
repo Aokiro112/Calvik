@@ -159,19 +159,24 @@
 }
 
 #install .ui-code,
-#install .ui-term {
+#install .ui-term,
+#docs-guide .ui-code,
+#docs-guide .ui-term {
   width: 100%;
 }
-#install .ui-code__pre {
+#install .ui-code__pre,
+#docs-guide .ui-code__pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   overflow-x: visible;
 }
-#install .ui-code__ln {
+#install .ui-code__ln,
+#docs-guide .ui-code__ln {
   white-space: pre-wrap;
   word-break: break-word;
 }
-#install .ui-term {
+#install .ui-term,
+#docs-guide .ui-term {
   background: #1c1d20;
   color: #eceef0;
   --u-bg: #1c1d20;
@@ -183,6 +188,10 @@
   --u-text: #eceef0;
   --u-text-2: #d6d4cf;
   --u-muted: #9aa0a6;
+}
+#docs-guide code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
 }
 
 /* Footer legal link alignment */

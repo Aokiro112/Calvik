@@ -119,9 +119,45 @@ fn random_hex(n: usize) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
+fn resolve_calvik_home() -> Option<PathBuf> {
+    if let Ok(v) = std::env::var("CALVIK_HOME") {
+        let p = PathBuf::from(v);
+        if p.join("docker-compose.yml").exists() {
+            return Some(p);
+        }
+    }
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)?;
+    let calvik_home = home.join(".calvik");
+    if calvik_home.join("docker-compose.yml").exists() {
+        return Some(calvik_home);
+    }
+    let src_dir = calvik_home.join("src");
+    if src_dir.join("docker-compose.yml").exists() {
+        return Some(src_dir);
+    }
+    None
+}
+
 fn run_compose(args: &[&str]) -> Result<()> {
-    let status = Command::new("docker")
-        .arg("compose")
+    let mut cmd = Command::new("docker");
+    cmd.arg("compose");
+    if !PathBuf::from("docker-compose.yml").exists() {
+        if let Some(dir) = resolve_calvik_home() {
+            cmd.current_dir(&dir);
+            let env_file = dir.join(".env");
+            if env_file.exists() {
+                cmd.arg("--env-file").arg(env_file);
+            } else if let Some(parent) = dir.parent() {
+                let parent_env = parent.join(".env");
+                if parent_env.exists() {
+                    cmd.arg("--env-file").arg(parent_env);
+                }
+            }
+        }
+    }
+    let status = cmd
         .args(args)
         .status()
         .context("failed to execute `docker compose`; ensure Docker Engine is installed and running")?;
