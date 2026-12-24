@@ -1,0 +1,46 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/calvik-core",
+    "crates/calvik-db",
+    "crates/calvik-adapters",
+    "crates/calvik-api",
+    "crates/calvik-worker",
+    "crates/calvik-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.8", features = ["ws", "macros"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "trace", "request-id"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlx = { version = "0.8", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json", "migrate"] }
+redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
+async-nats = "0.38"
+uuid = { version = "1", features = ["v4", "v7", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+aes-gcm = "0.10"
+hmac = "0.12"
+sha2 = "0.10"
+argon2 = "0.5"
+rand = "0.8"
+hex = "0.4"
+base64 = "0.22"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+thiserror = "2"
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+async-trait = "0.1"
+url = "2"
+dotenvy = "0.15"
+futures = "0.3"
+tokio-tungstenite = "0.24"

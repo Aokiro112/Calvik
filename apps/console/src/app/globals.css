@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f4edde;
+  --surface: #e9e2d4;
+  --panel: #faf6ec;
+  --ink: #28282a;
+  --muted: #63625f;
+  --accent: #a54e46;
+  --accent-ink: #f4edde;
+  --line: rgba(40, 40, 42, 0.14);
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Poppins", system-ui, sans-serif;
+}
+
+code, pre, .font-mono {
+  font-family: "DM Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
