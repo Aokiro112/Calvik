@@ -1,0 +1,12 @@
+FROM rust:1.83-bookworm AS builder
+ARG BIN_NAME=calvik-api
+WORKDIR /app
+COPY Cargo.toml Cargo.lock* ./
+COPY crates ./crates
+RUN cargo build --release --bin ${BIN_NAME}
+
+FROM debian:bookworm-slim
+ARG BIN_NAME=calvik-api
+RUN apt-get update && apt-get install -y ca-certificates curl && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /app/target/release/${BIN_NAME} /usr/local/bin/calvik-bin
+ENTRYPOINT ["/usr/local/bin/calvik-bin"]

@@ -1,0 +1,20 @@
+[project]
+name = "calvik-ai-agent"
+version = "0.1.0"
+description = "Calvik Python Voice AI Runtime bridging LiveKit SIP audio, Silero VAD, STT/LLM/TTS adapters, and WebSocket relay"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27",
+    "websockets>=13.0",
+    "pydantic>=2.9",
+]
+
+[project.optional-dependencies]
+livekit = [
+    "livekit>=0.17",
+    "livekit-agents>=0.10",
+]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+]

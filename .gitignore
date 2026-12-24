@@ -1,0 +1,31 @@
+# Environment & Secrets (keep .env.example committed)
+.env
+.env.*
+!.env.example
+
+# Rust build artifacts
+target/
+
+# Node & Next.js builds
+node_modules/
+apps/*/node_modules/
+.next/
+apps/*/.next/
+out/
+
+# Local runtime, user reference assets & skill cache (excluded from OSS repo)
+.calvik-data/
+.taste-skill/
+Assests/
+shots/
+public/names.json
+
+# Python virtualenvs & caches
+services/**/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# OS & logs
+*.log
+.DS_Store

@@ -1,0 +1,25 @@
+[package]
+name = "calvik-worker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+calvik-core = { path = "../calvik-core" }
+calvik-db = { path = "../calvik-db" }
+calvik-adapters = { path = "../calvik-adapters" }
+anyhow.workspace = true
+async-nats.workspace = true
+chrono.workspace = true
+dotenvy.workspace = true
+futures.workspace = true
+rand.workspace = true
+redis.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true

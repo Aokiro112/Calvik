@@ -1,0 +1,326 @@
+@import "tailwindcss" prefix(tw);
+
+/* Brand tokens from Assests/Color scheme (Linen #F4EDDE, Charcoal #28282A, Terracotta #A54E46)
+   and Assests/Fonts (Poppins) generated via start.mjs brand.
+   Selector specificity (0,2,0) ensures layout.css :root never resets --ly-scale. */
+:root[data-type="software"] {
+  --p-bg: #f4edde;
+  --p-surface: #e9e2d4;
+  --p-ink: #28282a;
+  --p-muted: #63625f;
+  --p-accent: #a54e46;
+  --p-accent-ink: #f4edde;
+  --p-action: #a54e46;
+  --p-action-ink: #f4edde;
+  --p-inv-bg: #28282a;
+  --p-inv-surface: #343435;
+  --p-inv-ink: #f4edde;
+  --p-inv-muted: #a6a29a;
+  --p-inv-accent: #f4edde;
+  --p-inv-accent-ink: #28282a;
+  --p-inv-action: #f4edde;
+  --p-inv-action-ink: #28282a;
+  --font-display: "Poppins", system-ui, sans-serif;
+  --font-text: "Poppins", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.03em;
+  --display-tracking-xl: -0.04em;
+  --ly-scale: 1;
+}
+
+/* Centered hero layout (hero--statement centered cleanly inside <= 640px) */
+.hero--statement > .wrap {
+  display: grid;
+  place-items: center;
+}
+.hero--statement .hero__in.hero-centred {
+  max-width: 780px;
+  width: 100%;
+  margin-inline: auto;
+  text-align: center;
+  justify-content: center;
+  align-items: center;
+}
+.hero--statement .hero__in.hero-centred h1 {
+  margin-inline: auto;
+  max-width: 26ch;
+  font-size: clamp(32px, 3.42vw, 52px);
+}
+.hero--statement .hero__in.hero-centred .hero__lead {
+  margin-inline: auto;
+  max-width: 48ch;
+}
+.hero--statement .hero__in.hero-centred .btn-row {
+  justify-content: center;
+}
+.hero__proof {
+  margin-top: var(--s-5);
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+/* word-highlight on dark band: keep full readability (>= 7:1) at rest and highlight cleanly on scroll */
+#voice-ai .mo-wh__text {
+  font-family: var(--font-text);
+  font-weight: 400;
+  font-size: var(--t-lead);
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+#voice-ai.mo-wh .mo-w {
+  color: color-mix(in oklab, var(--p-inv-ink) 78%, var(--p-inv-bg));
+}
+#voice-ai.mo-wh .mo-w.is-on {
+  color: var(--p-inv-ink);
+}
+#voice-ai.mo-wh strong .mo-w.is-on {
+  color: #e48e85;
+}
+
+/* App-frame console (Recipe: app-frame) */
+.app.ui {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  margin-top: var(--s-7);
+  background: var(--u-bg);
+  border: 1px solid var(--u-border);
+  border-radius: var(--u-r);
+  box-shadow: var(--u-shadow);
+}
+.app > .app__pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.app > .app__pane + .app__pane {
+  border-left: 1px solid var(--u-line);
+}
+.app > .app__pane > .ui-panel {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.app > .app__pane::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 64px;
+  background: linear-gradient(transparent, var(--u-bg));
+  pointer-events: none;
+}
+#console .ui-win__nav.is-on {
+  background: transparent;
+  box-shadow: inset 2px 0 0 var(--p-accent);
+}
+
+/* Features 2x2 panels */
+#features .panel {
+  --p-h: 310px;
+}
+
+/* Dark band terminal frame lit ground */
+#voice-ai .frame--split {
+  background: var(--p-surface);
+}
+#voice-ai .ui-term {
+  background: #1c1d20;
+  color: #eceef0;
+  --u-bg: #1c1d20;
+  --u-fill: rgb(255 255 255 / 0.04);
+  --u-fill-2: rgb(255 255 255 / 0.08);
+  --u-line: rgb(255 255 255 / 0.09);
+  --u-line-2: rgb(255 255 255 / 0.14);
+  --u-ink: #f4edde;
+  --u-text: #eceef0;
+  --u-text-2: #d6d4cf;
+  --u-muted: #9aa0a6;
+  --u-soft: #7b8086;
+}
+
+/* Stack split diagram frame */
+#stack .frame--split {
+  background: var(--surface);
+}
+#stack .dg .dg-node,
+#stack .dg .dg-lit {
+  transition: none !important;
+}
+
+/* Pricing & FAQ checklist panels */
+#pricing .ui-checks,
+#faq .ui-checks {
+  width: 100%;
+}
+#pricing .ui-check.is-done .ui-check__label,
+#faq .ui-check.is-done .ui-check__label {
+  text-decoration: none;
+  color: var(--ink);
+}
+
+/* Access split form & snippet container */
+.access-card {
+  background: var(--surface);
+  padding: 28px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+}
+#access .ui-code {
+  width: 100%;
+}
+#install .ui-code,
+#install .ui-term {
+  width: 100%;
+}
+#install .ui-code__pre,
+#access .ui-code__pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: visible;
+}
+#install .ui-code__ln {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+#install .ui-term {
+  background: #1c1d20;
+  color: #eceef0;
+  --u-bg: #1c1d20;
+  --u-fill: rgb(255 255 255 / 0.04);
+  --u-fill-2: rgb(255 255 255 / 0.08);
+  --u-line: rgb(255 255 255 / 0.09);
+  --u-line-2: rgb(255 255 255 / 0.14);
+  --u-ink: #f4edde;
+  --u-text: #eceef0;
+  --u-text-2: #d6d4cf;
+  --u-muted: #9aa0a6;
+}
+
+/* Footer legal link alignment */
+.footer__copy-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+/* Responsive adjustments per layout-v4 tablet and phone rules */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .app.ui {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  }
+  #voice-ai .frame--split,
+  #stack .frame--split {
+    --ratio: 0px;
+    min-height: 460px;
+  }
+  #pricing .card--plan {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .app.ui {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .app > .app__pane--list {
+    max-height: 252px;
+  }
+  .app > .app__pane--list::after {
+    display: none;
+  }
+  .app .ui-win__side {
+    display: none;
+  }
+  .app .ui-win__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app > .app__pane + .app__pane {
+    border-left: 0;
+    border-top: 1px solid var(--u-line);
+  }
+  #features {
+    --h: 2;
+  }
+  #pricing {
+    --h: 2;
+  }
+}
+
+@media (max-width: 639px) {
+  .app.ui {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .app > .app__pane--list {
+    display: none;
+  }
+  .app > .app__pane + .app__pane {
+    border-top: 0;
+  }
+  #features .grid {
+    gap: 16px;
+  }
+  #features .section-head {
+    margin-bottom: 16px;
+  }
+  #features .panel {
+    --p-h: 130px;
+  }
+  #features .panel:has(> .dg) {
+    min-height: 230px;
+    --dg-min: 230px;
+  }
+  #features .card--open {
+    gap: 8px;
+  }
+  #features .stage {
+    --fade-h: 40px;
+  }
+  #stack {
+    --hm: 2;
+  }
+  #pricing {
+    --hm: 2;
+  }
+  #pricing .grid {
+    gap: 12px;
+  }
+  #pricing .stack-5 {
+    gap: 8px;
+  }
+  #pricing .ui-checks__head {
+    padding: 8px 12px;
+  }
+  #pricing .ui-check {
+    padding: 6px 12px;
+  }
+  #pricing .card--plan {
+    padding: 14px;
+    gap: 6px;
+  }
+  #pricing .rows li {
+    padding-block: 4px;
+    min-height: 28px;
+  }
+  #install {
+    --hm: 2;
+  }
+  #install .grid {
+    gap: 14px;
+  }
+  #access {
+    --hm: 2;
+  }
+  #faq {
+    --hm: 2;
+  }
+  #faq .faq__item {
+    padding-block: 24px;
+  }
+  .access-card {
+    padding: 24px;
+  }
+}
