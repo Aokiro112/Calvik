@@ -1,45 +1,83 @@
-#!/usr/bin/env sh
-# Calvik One-Command Open-Source Installer (Linux & macOS)
-# Usage: curl -fsSL https://calvik.dev/install.sh | sh
-set -eu
+#!/usr/bin/env bash
+# Calvik Open-Source Installer (Linux & macOS)
+# Live GitHub:  curl -fsSL https://raw.githubusercontent.com/Aokiro112/Calvik/main/install/install.sh | bash
+# Custom Domain: curl -fsSL https://calvik.dev/install | bash
+set -euo pipefail
 
-CALVIK_HOME="${CALVIK_HOME:-$HOME/.calvik}"
 CALVIK_REPO="${CALVIK_REPO:-https://github.com/Aokiro112/Calvik}"
+CALVIK_HOME="${CALVIK_HOME:-$HOME/.calvik}"
+CALVIK_BIN_DIR="${CALVIK_BIN_DIR:-$CALVIK_HOME/bin}"
 CALVIK_VERSION="${CALVIK_VERSION:-latest}"
+MODIFY_PATH=1
 CHECK_ONLY="${CALVIK_CHECK_ONLY:-0}"
+START_STACK=1
 
-log() { printf "[calvik-install] %s\n" "$1"; }
-fail() { printf "[calvik-install] ERROR: %s\n" "$1" >&2; exit 1; }
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --version) CALVIK_VERSION="${2:?missing version}"; shift 2 ;;
+    --dir) CALVIK_HOME="${2:?missing dir}"; CALVIK_BIN_DIR="$CALVIK_HOME/bin"; shift 2 ;;
+    --no-modify-path) MODIFY_PATH=0; shift ;;
+    --no-start) START_STACK=0; shift ;;
+    --check-only) CHECK_ONLY=1; shift ;;
+    -h|--help)
+      cat <<'HELP'
+Calvik Open-Source Installer
+Usage:
+  curl -fsSL https://raw.githubusercontent.com/Aokiro112/Calvik/main/install/install.sh | bash
+  curl -fsSL https://calvik.dev/install | bash -s -- [options]
 
+Options:
+  --version <tag>     Install a specific release tag (default: latest)
+  --dir <path>        Install directory (default: ~/.calvik)
+  --no-modify-path    Do not edit shell profile files
+  --no-start          Download and configure without starting containers
+  --check-only        Verify OS, arch, and Docker prerequisites then exit
+HELP
+      exit 0 ;;
+    *) printf "\033[31m[calvik]\033[0m Unknown option: %s\n" "$1" >&2; exit 1 ;;
+  esac
+done
+
+BOLD="\033[1m"; ACCENT="\033[38;5;167m"; GREEN="\033[32m"; DIM="\033[2m"; RESET="\033[0m"
+if [ ! -t 1 ]; then BOLD=""; ACCENT=""; GREEN=""; DIM=""; RESET=""; fi
+
+step() { printf "${ACCENT}==>${RESET} ${BOLD}%s${RESET}\n" "$1"; }
+ok()   { printf "  ${GREEN}✓${RESET} %s\n" "$1"; }
+info() { printf "  ${DIM}%s${RESET}\n" "$1"; }
+fail() { printf "\033[31m[calvik] ERROR:\033[0m %s\n" "$1" >&2; exit 1; }
+
+printf "\n${BOLD}Calvik Installer${RESET} ${DIM}(%s)${RESET}\n\n" "$CALVIK_REPO"
+
+# 1. OS & Arch detection
 OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
 ARCH="$(uname -m)"
 case "$OS" in
   linux|darwin) ;;
-  *) fail "Unsupported OS '$OS'. On Windows, run: irm https://calvik.dev/install.ps1 | iex" ;;
+  *) fail "Unsupported OS '$OS'. On Windows PowerShell run: irm ${CALVIK_REPO}/raw/main/install/install.ps1 | iex" ;;
 esac
 case "$ARCH" in
   x86_64|amd64) ARCH="amd64" ;;
   arm64|aarch64) ARCH="arm64" ;;
   *) fail "Unsupported architecture '$ARCH'." ;;
 esac
+step "Platform: ${OS}/${ARCH}"
 
-log "Detected platform: ${OS}/${ARCH}"
-
-command -v docker >/dev/null 2>&1 || fail "Docker is required. Install Docker Engine first: https://docs.docker.com/engine/install/"
-docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is required (`docker compose version`)."
-if ! docker info >/dev/null 2>&1; then
-  fail "Docker daemon is not running or current user lacks socket permissions."
-fi
-log "Verified Docker & Docker Compose v2."
-
-mkdir -p "$CALVIK_HOME/bin" "$CALVIK_HOME/.calvik-data"
+# 2. Prerequisite checks
+command -v curl >/dev/null 2>&1 || fail "curl is required."
+command -v tar  >/dev/null 2>&1 || fail "tar is required."
+command -v docker >/dev/null 2>&1 || fail "Docker is required. Install: https://docs.docker.com/engine/install/"
+docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is required ('docker compose version')."
+docker info >/dev/null 2>&1 || fail "Docker daemon is not running or lacks permissions."
+ok "Docker Engine & Compose v2 ready"
 
 if [ "$CHECK_ONLY" = "1" ]; then
-  log "CALVIK_CHECK_ONLY=1 verified preflight checks for ${OS}/${ARCH}; exiting before remote download."
+  ok "Preflight check passed (--check-only)."
   exit 0
 fi
 
-# Generate cryptographically random local .env if missing
+# 3. Directory & cryptographic .env setup
+mkdir -p "$CALVIK_HOME" "$CALVIK_BIN_DIR" "$CALVIK_HOME/.calvik-data/postgres" "$CALVIK_HOME/.calvik-data/redis" "$CALVIK_HOME/.calvik-data/nats" "$CALVIK_HOME/.calvik-data/minio"
+
 if [ ! -f "$CALVIK_HOME/.env" ]; then
   KEK="$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
   JWT="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
@@ -47,50 +85,117 @@ if [ ! -f "$CALVIK_HOME/.env" ]; then
   LK_SEC="lk_$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
   cat > "$CALVIK_HOME/.env" <<EOF
 CALVIK_ENV=development
+CALVIK_HTTP_PORT=8080
+CALVIK_CONSOLE_PORT=3002
 CALVIK_PG_PORT=55432
+CALVIK_REDIS_PORT=56379
+CALVIK_NATS_PORT=54222
+CALVIK_NATS_MON_PORT=58222
+CALVIK_MINIO_PORT=59000
+CALVIK_MINIO_CONSOLE_PORT=59001
+CALVIK_LIVEKIT_PORT=57880
 POSTGRES_USER=calvik
 POSTGRES_PASSWORD=${PG_PW}
 POSTGRES_DB=calvik
 DATABASE_URL=postgres://calvik:${PG_PW}@127.0.0.1:55432/calvik
 REDIS_URL=redis://127.0.0.1:56379
 NATS_URL=nats://127.0.0.1:54222
+S3_ENDPOINT=http://127.0.0.1:59000
+S3_BUCKET=calvik-recordings
+S3_ACCESS_KEY=calvikadmin
+S3_SECRET_KEY=calvikadminsecret
+LIVEKIT_URL=ws://127.0.0.1:57880
+LIVEKIT_API_KEY=devkey
+LIVEKIT_API_SECRET=${LK_SEC}
 CALVIK_ACTIVE_KEK_ID=v1
 CALVIK_KEKS=v1:${KEK}
 CALVIK_JWT_SECRET=${JWT}
-LIVEKIT_API_KEY=devkey
-LIVEKIT_API_SECRET=${LK_SEC}
+CALVIK_ALLOW_PRIVATE_WEBHOOKS=false
 EOF
-  log "Generated secrets at $CALVIK_HOME/.env"
+  ok "Generated cryptographic keys at $CALVIK_HOME/.env"
+else
+  info "Keeping existing $CALVIK_HOME/.env"
 fi
 
-# Check checksum-verified release download OR build from local cargo workspace if present
+# 4. Fetch repository runtime files (docker-compose.yml, deploy/) into CALVIK_HOME
+step "Installing Calvik runtime & CLI into $CALVIK_HOME"
+if [ -f "./Cargo.toml" ] && [ -f "./docker-compose.yml" ]; then
+  cp -f ./docker-compose.yml "$CALVIK_HOME/docker-compose.yml"
+  cp -rf ./deploy "$CALVIK_HOME/"
+  SRC_DIR="$(pwd)"
+else
+  TMP_SRC="$(mktemp -d)"
+  trap 'rm -rf "$TMP_SRC"' EXIT
+  TARBALL_URL="${CALVIK_REPO}/archive/refs/heads/main.tar.gz"
+  info "Downloading $TARBALL_URL"
+  curl -fsSL "$TARBALL_URL" -o "$TMP_SRC/calvik.tar.gz"
+  mkdir -p "$CALVIK_HOME/src"
+  tar -xzf "$TMP_SRC/calvik.tar.gz" --strip-components=1 -C "$CALVIK_HOME/src"
+  cp -f "$CALVIK_HOME/src/docker-compose.yml" "$CALVIK_HOME/docker-compose.yml"
+  cp -rf "$CALVIK_HOME/src/deploy" "$CALVIK_HOME/"
+  SRC_DIR="$CALVIK_HOME/src"
+fi
+ok "Workspace & Compose manifests ready"
+
+# 5. Install `calvik` CLI binary (Release tarball+SHA256 -> local Cargo build -> Compose shim fallback)
 ASSET="calvik-${OS}-${ARCH}.tar.gz"
-URL="${CALVIK_REPO}/releases/${CALVIK_VERSION}/download/${ASSET}"
-SUM_URL="${CALVIK_REPO}/releases/${CALVIK_VERSION}/download/SHA256SUMS"
+REL_BASE="${CALVIK_REPO}/releases"
+[ "$CALVIK_VERSION" = "latest" ] && REL_URL="${REL_BASE}/latest/download" || REL_URL="${REL_BASE}/download/${CALVIK_VERSION}"
 
-if command -v curl >/dev/null 2>&1 && curl -fsSLI "$URL" >/dev/null 2>&1; then
-  TMP_DIR="$(mktemp -d)"
-  trap 'rm -rf "$TMP_DIR"' EXIT
-  log "Downloading $ASSET + SHA256SUMS..."
-  curl -fsSL "$URL" -o "$TMP_DIR/$ASSET"
-  curl -fsSL "$SUM_URL" -o "$TMP_DIR/SHA256SUMS"
-  (cd "$TMP_DIR" && sha256sum -c --ignore-missing SHA256SUMS) || fail "Checksum verification failed!"
-  tar -xzf "$TMP_DIR/$ASSET" -C "$CALVIK_HOME/bin"
-  chmod +x "$CALVIK_HOME/bin/calvik"
-elif command -v cargo >/dev/null 2>&1 && [ -f "./Cargo.toml" ]; then
-  log "Building calvik CLI directly from local repository workspace..."
-  cargo build --release -p calvik-cli
-  cp ./target/release/calvik "$CALVIK_HOME/bin/calvik"
+if curl -fsSLI "${REL_URL}/${ASSET}" >/dev/null 2>&1; then
+  TMP_BIN="$(mktemp -d)"
+  curl -fsSL "${REL_URL}/${ASSET}" -o "$TMP_BIN/$ASSET"
+  curl -fsSL "${REL_URL}/SHA256SUMS" -o "$TMP_BIN/SHA256SUMS"
+  (cd "$TMP_BIN" && (sha256sum -c --ignore-missing SHA256SUMS || shasum -a 256 -c SHA256SUMS))
+  tar -xzf "$TMP_BIN/$ASSET" -C "$CALVIK_BIN_DIR"
+  chmod +x "$CALVIK_BIN_DIR/calvik"
+  rm -rf "$TMP_BIN"
+  ok "Installed verified prebuilt binary to $CALVIK_BIN_DIR/calvik"
+elif command -v cargo >/dev/null 2>&1 && [ -f "$SRC_DIR/Cargo.toml" ]; then
+  info "No release tarball published yet for ${CALVIK_VERSION}; building calvik-cli locally via Cargo..."
+  (cd "$SRC_DIR" && cargo build --release -p calvik-cli)
+  cp -f "$SRC_DIR/target/release/calvik" "$CALVIK_BIN_DIR/calvik"
+  chmod +x "$CALVIK_BIN_DIR/calvik"
+  ok "Built & installed $CALVIK_BIN_DIR/calvik"
 else
-  fail "Release binary unreachable and no local Cargo workspace found. Check ${CALVIK_REPO}/releases."
+  # Pure-Docker POSIX CLI wrapper when neither release binary nor local Rust toolchain exists
+  cat > "$CALVIK_BIN_DIR/calvik" <<EOF
+#!/usr/bin/env sh
+set -eu
+HOME_DIR="$CALVIK_HOME"
+case "\${1:-help}" in
+  up) shift; exec docker compose -f "\$HOME_DIR/docker-compose.yml" --env-file "\$HOME_DIR/.env" up -d postgres redis nats minio livekit "\$@" ;;
+  down) shift; exec docker compose -f "\$HOME_DIR/docker-compose.yml" --env-file "\$HOME_DIR/.env" down "\$@" ;;
+  status) exec docker compose -f "\$HOME_DIR/docker-compose.yml" ps ;;
+  logs) shift; exec docker compose -f "\$HOME_DIR/docker-compose.yml" logs -f "\$@" ;;
+  doctor) docker compose -f "\$HOME_DIR/docker-compose.yml" ps && curl -fsS http://127.0.0.1:8080/readyz || true ;;
+  uninstall) exec docker compose -f "\$HOME_DIR/docker-compose.yml" down "\${2:-}" ;;
+  *) echo "calvik wrapper installed at \$HOME_DIR (install Rust or tag a GitHub Release for full subcommands)" ;;
+esac
+EOF
+  chmod +x "$CALVIK_BIN_DIR/calvik"
+  ok "Installed Docker CLI wrapper at $CALVIK_BIN_DIR/calvik"
 fi
 
-log "Starting Calvik services..."
-if [ -f "./docker-compose.yml" ]; then
-  docker compose up -d postgres redis nats minio livekit
-else
-  (cd "$CALVIK_HOME" && "$CALVIK_HOME/bin/calvik" up)
+# 6. Add CALVIK_BIN_DIR to PATH automatically (OpenCode-style)
+if [ "$MODIFY_PATH" = "1" ]; then
+  PATH_LINE="export PATH=\"$CALVIK_BIN_DIR:\$PATH\""
+  for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"; do
+    if [ -f "$rc" ] && ! grep -q "$CALVIK_BIN_DIR" "$rc" 2>/dev/null; then
+      printf "\n# Calvik CLI\n%s\n" "$PATH_LINE" >> "$rc"
+    fi
+  done
+  ok "Added $CALVIK_BIN_DIR to PATH"
 fi
 
-log "Calvik installed! Binary: $CALVIK_HOME/bin/calvik"
-log "Run: calvik doctor"
+# 7. Boot infrastructure containers
+if [ "$START_STACK" = "1" ]; then
+  step "Starting Calvik services (Postgres, Redis, NATS, SeaweedFS S3, LiveKit)"
+  (cd "$CALVIK_HOME" && docker compose up -d postgres redis nats minio livekit)
+  ok "Infrastructure containers are running"
+fi
+
+printf "\n${BOLD}${GREEN}Calvik installed successfully!${RESET}\n"
+printf "  Install dir : %s\n" "$CALVIK_HOME"
+printf "  CLI binary  : %s\n" "$CALVIK_BIN_DIR/calvik"
+printf "  Next step   : export PATH=\"%s:\$PATH\" && calvik doctor\n\n" "$CALVIK_BIN_DIR"
