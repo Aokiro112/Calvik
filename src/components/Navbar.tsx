@@ -128,6 +128,10 @@ export function Navbar() {
                     Install &amp; run guide
                     <span>One-line CLI, Docker &amp; source dev</span>
                   </Link>
+                  <Link href="/contribute">
+                    Contribute &amp; GitHub
+                    <span>Source repo, tests &amp; pull requests</span>
+                  </Link>
                 </div>
                 <Link className="menu-card span-3 start-10" href="/#features">
                   <div className="panel">
@@ -191,12 +195,25 @@ export function Navbar() {
             </Link>
           </div>
           <div className="nav__item">
+            <Link className="nav__link" href="/contribute">
+              Contribute
+            </Link>
+          </div>
+          <div className="nav__item">
             <Link className="nav__link" href="/#faq">
               Questions
             </Link>
           </div>
         </nav>
         <div className="nav__actions">
+          <a
+            className="nav__link"
+            href="https://github.com/Aokiro112/Calvik"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
           <a
             className="nav__link"
             href={process.env.NEXT_PUBLIC_CONSOLE_URL || "http://127.0.0.1:3002"}

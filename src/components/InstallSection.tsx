@@ -109,6 +109,10 @@ export function InstallSection() {
                 Read full install &amp; run guide
               </Link>
               {" · "}
+              <Link className="link" href="/contribute">
+                Contribute on GitHub
+              </Link>
+              {" · "}
               <a className="link" href="/install" download="calvik-install.sh">
                 Download install
               </a>

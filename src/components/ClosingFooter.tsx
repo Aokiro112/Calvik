@@ -79,13 +79,28 @@ export function ClosingFooter() {
               </ul>
             </div>
             <div className="span-2 footer__col">
-              <h3>Company</h3>
+              <h3>Open Source</h3>
               <ul>
                 <li>
-                  <Link href="/#faq">Questions</Link>
+                  <Link href="/contribute">Contribute guide</Link>
                 </li>
                 <li>
-                  <Link href="/#contact">Contact</Link>
+                  <a
+                    href="https://github.com/Aokiro112/Calvik"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    GitHub repository
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://github.com/Aokiro112/Calvik/issues"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Issues &amp; PRs
+                  </a>
                 </li>
               </ul>
             </div>
