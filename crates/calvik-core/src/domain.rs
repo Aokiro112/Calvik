@@ -7,6 +7,7 @@ pub enum MessageStatus {
     Dispatching,
     Sent,
     Delivered,
+    Read,
     Undelivered,
     Failed,
 }
@@ -18,6 +19,7 @@ impl MessageStatus {
             Self::Dispatching => "dispatching",
             Self::Sent => "sent",
             Self::Delivered => "delivered",
+            Self::Read => "read",
             Self::Undelivered => "undelivered",
             Self::Failed => "failed",
         }
@@ -29,6 +31,7 @@ impl MessageStatus {
             "dispatching" => Some(Self::Dispatching),
             "sent" => Some(Self::Sent),
             "delivered" => Some(Self::Delivered),
+            "read" => Some(Self::Read),
             "undelivered" => Some(Self::Undelivered),
             "failed" => Some(Self::Failed),
             _ => None,
@@ -36,24 +39,26 @@ impl MessageStatus {
     }
 
     pub fn is_terminal(&self) -> bool {
-        matches!(self, Self::Delivered | Self::Undelivered | Self::Failed)
+        matches!(self, Self::Delivered | Self::Read | Self::Undelivered | Self::Failed)
     }
 
     pub fn can_transition_to(&self, next: Self) -> bool {
         if *self == next {
             return true;
         }
-        match (self, next) {
-            (Self::Queued, Self::Dispatching | Self::Sent | Self::Delivered | Self::Failed) => {
-                true
-            }
+        matches!(
+            (self, next),
             (
+                Self::Queued,
+                Self::Dispatching | Self::Sent | Self::Delivered | Self::Read | Self::Failed
+            ) | (
                 Self::Dispatching,
-                Self::Sent | Self::Delivered | Self::Undelivered | Self::Failed,
-            ) => true,
-            (Self::Sent, Self::Delivered | Self::Undelivered | Self::Failed) => true,
-            _ => false,
-        }
+                Self::Sent | Self::Delivered | Self::Read | Self::Undelivered | Self::Failed
+            ) | (
+                Self::Sent,
+                Self::Delivered | Self::Read | Self::Undelivered | Self::Failed
+            ) | (Self::Delivered, Self::Read)
+        )
     }
 }
 

@@ -17,8 +17,8 @@ interface EndpointItem {
 
 export default function WebhooksPage() {
   const [endpoints, setEndpoints] = useState<EndpointItem[]>([]);
-  const [url, setUrl] = useState("https://webhook.site/calvik-test");
-  const [desc, setDesc] = useState("Production callback listener");
+  const [url, setUrl] = useState("");
+  const [desc, setDesc] = useState("");
   const [secretBanner, setSecretBanner] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -50,26 +50,45 @@ export default function WebhooksPage() {
   }
 
   async function rotateSecret(id: string) {
-    const res = await apiFetch<{ new_signing_secret: string; dual_signing_until: string }>(
-      `/v1/webhooks/endpoints/${id}/rotate-secret`,
-      { method: "POST" }
-    );
-    setSecretBanner(`${res.new_signing_secret} (dual-signing active until ${res.dual_signing_until})`);
-    await load();
+    setErr("");
+    setMsg("");
+    try {
+      const res = await apiFetch<{ new_signing_secret: string; dual_signing_until: string }>(
+        `/v1/webhooks/endpoints/${id}/rotate-secret`,
+        { method: "POST" }
+      );
+      setSecretBanner(`${res.new_signing_secret} (dual-signing active until ${res.dual_signing_until})`);
+      setMsg("Webhook secret rotated with 24h dual-signing grace window.");
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Failed to rotate secret");
+    }
   }
 
   async function sendTest(id: string) {
     setErr("");
-    const res = await apiFetch<{ delivery_id: string }>(`/v1/webhooks/endpoints/${id}/test`, {
-      method: "POST",
-    });
-    setMsg(`Enqueued signed test ping (delivery ${res.delivery_id}).`);
+    setMsg("");
+    try {
+      const res = await apiFetch<{ delivery_id: string }>(`/v1/webhooks/endpoints/${id}/test`, {
+        method: "POST",
+      });
+      setMsg(`Enqueued signed test ping (delivery ${res.delivery_id}).`);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Failed to trigger test ping");
+    }
   }
 
   async function handleDelete(id: string) {
     if (!window.confirm("Remove this webhook endpoint?")) return;
-    await apiFetch(`/v1/webhooks/endpoints/${id}`, { method: "DELETE" });
-    await load();
+    setErr("");
+    setMsg("");
+    try {
+      await apiFetch(`/v1/webhooks/endpoints/${id}`, { method: "DELETE" });
+      setMsg("Webhook endpoint removed.");
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Failed to remove endpoint");
+    }
   }
 
   return (
@@ -88,11 +107,11 @@ export default function WebhooksPage() {
       <form onSubmit={handleCreate} className="mb-6 bg-[#faf6ec] border border-black/15 rounded-lg p-4 grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
         <div>
           <label htmlFor="wh-url" className="block text-xs font-medium mb-1">Endpoint URL (SSRF blocked on private IPs in prod)</label>
-          <input id="wh-url" required value={url} onChange={(e) => setUrl(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-xs font-mono" />
+          <input id="wh-url" required value={url} onChange={(e) => setUrl(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-xs font-mono" placeholder="https://api.example.com/webhooks/calvik" />
         </div>
         <div>
           <label htmlFor="wh-desc" className="block text-xs font-medium mb-1">Description</label>
-          <input id="wh-desc" value={desc} onChange={(e) => setDesc(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-xs" />
+          <input id="wh-desc" value={desc} onChange={(e) => setDesc(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-xs" placeholder="Production webhook receiver" />
         </div>
         <button type="submit" className="px-4 py-2 rounded bg-[#A54E46] text-[#F4EDDE] text-xs font-medium">
           Add webhook endpoint

@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!deploy/prod/.env.production.example
 
 # Rust build artifacts
 target/
@@ -12,6 +13,7 @@ apps/*/node_modules/
 .next/
 apps/*/.next/
 out/
+*.tsbuildinfo
 .wrangler/
 .dev.vars
 
@@ -24,6 +26,7 @@ public/names.json
 
 # Python virtualenvs & caches
 services/**/.venv/
+services/**/.models/
 __pycache__/
 *.py[cod]
 .pytest_cache/

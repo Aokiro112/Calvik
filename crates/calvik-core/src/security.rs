@@ -98,9 +98,57 @@ pub fn validate_webhook_url(raw: &str, allow_private: bool) -> Result<Url> {
     Ok(parsed)
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NatsTarget {
+    pub server_url: String,
+    pub user_pass: Option<(String, String)>,
+    pub token: Option<String>,
+}
+
+/// Extracts optional `user:password@` or `:token@` credentials from a NATS URL so
+/// `async_nats::ConnectOptions` authenticates properly against password-protected servers.
+pub fn parse_nats_target(raw: &str) -> NatsTarget {
+    if let Ok(parsed) = Url::parse(raw) {
+        let user = parsed.username();
+        let pass = parsed.password();
+        if !user.is_empty() || pass.is_some() {
+            let host = parsed.host_str().unwrap_or("127.0.0.1");
+            let port = parsed.port().unwrap_or(4222);
+            let server_url = format!("{}://{host}:{port}", parsed.scheme());
+            if !user.is_empty() {
+                return NatsTarget {
+                    server_url,
+                    user_pass: Some((user.to_string(), pass.unwrap_or_default().to_string())),
+                    token: None,
+                };
+            }
+            return NatsTarget {
+                server_url,
+                user_pass: None,
+                token: Some(pass.unwrap_or_default().to_string()),
+            };
+        }
+    }
+    NatsTarget {
+        server_url: raw.to_string(),
+        user_pass: None,
+        token: None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nats_target_parses_user_pass_and_plain_urls() {
+        let auth = parse_nats_target("nats://calvik:secret@nats:4222");
+        assert_eq!(auth.server_url, "nats://nats:4222");
+        assert_eq!(auth.user_pass, Some(("calvik".into(), "secret".into())));
+        let plain = parse_nats_target("nats://127.0.0.1:54222");
+        assert_eq!(plain.server_url, "nats://127.0.0.1:54222");
+        assert_eq!(plain.user_pass, None);
+    }
 
     #[test]
     fn ssrf_blocks_loopback_metadata_and_private_ranges() {

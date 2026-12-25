@@ -160,6 +160,17 @@ pub async fn revoke_key(
     Ok(Json(json!({ "ok": true, "id": key_id })))
 }
 
+pub async fn list_provider_capabilities(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let _ctx = authenticate_tenant(&state, &headers, "ledger:read").await?;
+    Ok(Json(json!({
+        "providers": state.adapters.capabilities(),
+        "mock_enabled": state.mock_allowed()
+    })))
+}
+
 pub async fn list_providers(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -194,8 +205,16 @@ pub async fn upsert_provider(
     Json(req): Json<CreateProviderReq>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let ctx = authenticate_tenant(&state, &headers, "admin").await?;
-    if req.provider.trim().is_empty() || req.channel.trim().is_empty() {
+    let provider_clean = req.provider.trim();
+    if provider_clean.is_empty() || req.channel.trim().is_empty() {
         return Err(ApiError(CalvikError::Validation("provider and channel required".into())));
+    }
+    if (provider_clean.eq_ignore_ascii_case("mock") || provider_clean.eq_ignore_ascii_case("sandbox"))
+        && !state.mock_allowed()
+    {
+        return Err(ApiError(CalvikError::Forbidden(
+            "mock/sandbox providers are disabled when CALVIK_ENV=production or CALVIK_ENABLE_MOCK_PROVIDERS=false".into(),
+        )));
     }
     let cred_id = new_uuid_v7();
     let plain_bytes = serde_json::to_vec(&req.credentials)
@@ -309,7 +328,7 @@ pub async fn rotate_keks(
 ) -> ApiResult<Json<Value>> {
     let ctx = authenticate_tenant(&state, &headers, "admin").await?;
     let keyring = state.keyring.read().await;
-    let rotated = calvik_db::vault::rotate_all_keks(&state.pool, &keyring).await?;
+    let rotated = calvik_db::vault::rotate_tenant_kek(&state.pool, &keyring, ctx.tenant_id).await?;
     let active_kek = keyring.active_kek_id.clone();
     drop(keyring);
 

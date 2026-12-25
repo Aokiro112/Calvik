@@ -28,15 +28,27 @@ export default function DeadLetterQueuePage() {
   }, []);
 
   async function replayOne(id: string) {
-    await apiFetch(`/v1/webhooks/deliveries/${id}/replay`, { method: "POST" });
-    setMsg(`Replayed DLQ item ${id}.`);
-    await load();
+    setErr("");
+    setMsg("");
+    try {
+      await apiFetch(`/v1/webhooks/deliveries/${id}/replay`, { method: "POST" });
+      setMsg(`Replayed DLQ item ${id}.`);
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Replay failed");
+    }
   }
 
   async function replayAll() {
-    const res = await apiFetch<{ requeued_count: number }>("/v1/webhooks/dlq/replay-all", { method: "POST" });
-    setMsg(`Requeued ${res.requeued_count} dead-lettered callbacks.`);
-    await load();
+    setErr("");
+    setMsg("");
+    try {
+      const res = await apiFetch<{ requeued_count: number }>("/v1/webhooks/dlq/replay-all", { method: "POST" });
+      setMsg(`Requeued ${res.requeued_count} dead-lettered callbacks.`);
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Replay all failed");
+    }
   }
 
   return (
@@ -45,7 +57,7 @@ export default function DeadLetterQueuePage() {
       {err && <div className="mb-4 p-3 rounded border border-[#A54E46] bg-[#A54E46]/10 text-xs text-[#7c2f28]">{err}</div>}
 
       <div className="mb-4 flex gap-3">
-        <button type="button" disabled={items.length === 0} onClick={replayAll} className="px-4 py-2 rounded bg-[#A54E46] text-[#F4EDDE] text-xs font-medium disabled:opacity-40">
+        <button type="button" disabled={items.length === 0} title={items.length === 0 ? "Dead-letter queue is empty" : "Replay all failed webhooks"} onClick={replayAll} className="px-4 py-2 rounded bg-[#A54E46] text-[#F4EDDE] text-xs font-medium disabled:opacity-40">
           Replay all DLQ ({items.length})
         </button>
         <button type="button" onClick={load} className="px-3 py-2 rounded border border-black/20 text-xs">

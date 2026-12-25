@@ -35,9 +35,14 @@ export default function WebhookDeliveriesPage() {
 
   async function retry(id: string) {
     setErr("");
-    await apiFetch(`/v1/webhooks/deliveries/${id}/replay`, { method: "POST" });
-    setMsg(`Requeued delivery ${id} with stable X-Calvik-Event-Id.`);
-    await load();
+    setMsg("");
+    try {
+      await apiFetch(`/v1/webhooks/deliveries/${id}/replay`, { method: "POST" });
+      setMsg(`Requeued delivery ${id} with stable X-Calvik-Event-Id.`);
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Replay failed");
+    }
   }
 
   return (

@@ -61,6 +61,7 @@ const NAV_GROUPS = [
       { href: "/voice", label: "Programmable Voice" },
       { href: "/calls/active", label: "Active Calls" },
       { href: "/calls", label: "Call History" },
+      { href: "/conferences", label: "Conferences" },
       { href: "/agents", label: "Voice AI Agents" },
     ],
   },
@@ -109,8 +110,10 @@ export function ConsoleShell({
       router.replace("/login");
       return;
     }
+    let cancelled = false;
     apiFetch<{ user: ConsoleUser; tenants: ConsoleTenant[] }>("/auth/me")
       .then((res) => {
+        if (cancelled) return;
         setUser(res.user);
         setTenants(res.tenants);
         const saved = getActiveTenantId();
@@ -121,10 +124,19 @@ export function ConsoleShell({
         }
         setLoading(false);
       })
-      .catch(() => {
-        setToken(null);
-        router.replace("/login");
+      .catch((err) => {
+        if (cancelled) return;
+        const msg = err instanceof Error ? err.message : "";
+        if (msg.includes("401") || msg.toLowerCase().includes("unauthorized") || msg.toLowerCase().includes("invalid") || msg.toLowerCase().includes("expired")) {
+          setToken(null);
+          router.replace("/login");
+        } else {
+          setLoading(false);
+        }
       });
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   const currentTenant = tenants.find((t) => t.id === activeTenant);

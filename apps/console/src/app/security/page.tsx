@@ -37,21 +37,29 @@ export default function SecuritySettingsPage() {
   async function rotateDek() {
     setErr("");
     setMsg("");
-    const res = await apiFetch<{ new_dek_version: number; reencrypted_secrets: number }>("/v1/keys/rotate-dek", {
-      method: "POST",
-    });
-    setMsg(`Rotated tenant DEK cleanly to v${res.new_dek_version} (re-encrypted ${res.reencrypted_secrets} secret record(s)).`);
-    await load();
+    try {
+      const res = await apiFetch<{ new_dek_version: number; reencrypted_secrets: number }>("/v1/keys/rotate-dek", {
+        method: "POST",
+      });
+      setMsg(`Rotated tenant DEK cleanly to v${res.new_dek_version} (re-encrypted ${res.reencrypted_secrets} secret record(s)).`);
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "DEK rotation failed");
+    }
   }
 
   async function rewrapKek() {
     setErr("");
     setMsg("");
-    const res = await apiFetch<{ active_kek_id: string; rewrapped_deks: number }>("/v1/keys/rotate-kek", {
-      method: "POST",
-    });
-    setMsg(`Verified KEK '${res.active_kek_id}' wrapping (re-wrapped ${res.rewrapped_deks} DEKs).`);
-    await load();
+    try {
+      const res = await apiFetch<{ active_kek_id: string; rewrapped_deks: number }>("/v1/keys/rotate-kek", {
+        method: "POST",
+      });
+      setMsg(`Verified KEK '${res.active_kek_id}' wrapping (re-wrapped ${res.rewrapped_deks} DEKs).`);
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "KEK re-wrap failed");
+    }
   }
 
   return (

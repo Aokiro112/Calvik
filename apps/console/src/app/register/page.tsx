@@ -50,7 +50,7 @@ export default function RegisterPage() {
         </div>
         <h1 className="text-xl font-medium mb-1">Create Calvik workspace</h1>
         <p className="text-xs text-[#63625f] mb-5">
-          Provisions an isolated tenant, DEK v1 encryption key, sandbox DID, and $10 evaluation balance.
+          Provisions an isolated tenant, DEK v1 encryption key, and live project workspace.
         </p>
 
         {error && (

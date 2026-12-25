@@ -10,19 +10,19 @@ const PRESETS = [
     label: "POST /v1/messages (SMS)",
     method: "POST",
     path: "/v1/messages",
-    body: JSON.stringify({ channel: "sms", from: "+15550100001", to: "+14155550199", body: "Hello from Playground" }, null, 2),
+    body: JSON.stringify({ channel: "sms", from: "<YOUR_E164_DID>", to: "<RECIPIENT_E164>", body: "Message body" }, null, 2),
   },
   {
     label: "POST /v1/calls (Voice AI)",
     method: "POST",
     path: "/v1/calls",
-    body: JSON.stringify({ from: "+15550100001", to: "+14155550199" }, null, 2),
+    body: JSON.stringify({ from: "<YOUR_E164_DID>", to: "<CALLEE_E164>" }, null, 2),
   },
   {
     label: "POST /v1/lookup",
     method: "POST",
     path: "/v1/lookup",
-    body: JSON.stringify({ phone_number: "+919876543210" }, null, 2),
+    body: JSON.stringify({ phone_number: "<TARGET_E164>" }, null, 2),
   },
 ];
 

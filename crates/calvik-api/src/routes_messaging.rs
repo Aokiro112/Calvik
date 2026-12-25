@@ -9,9 +9,9 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Json,
 };
-use calvik_adapters::{providers::LiveCarrierRegistry, OutboundMessageRequest};
 use calvik_core::error::CalvikError;
 use calvik_core::id::new_uuid_v7;
+use calvik_core::security::validate_webhook_url;
 use calvik_core::telecom::{
     calculate_sms_segments, is_opt_in_keyword, is_opt_out_keyword, normalize_e164,
 };
@@ -35,6 +35,12 @@ pub struct SendMessageReq {
     pub to: String,
     pub body: String,
     pub status_callback_url: Option<String>,
+    pub template_name: Option<String>,
+    pub template_category: Option<String>,
+    pub template_variables: Option<Vec<String>>,
+    pub media_url: Option<String>,
+    pub media_type: Option<String>,
+    pub media_filename: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -151,6 +157,40 @@ pub async fn send_message(
     if req.body.trim().is_empty() {
         return Err(ApiError(CalvikError::Validation("message body is required".into())));
     }
+    if req.body.chars().count() > 1600 {
+        return Err(ApiError(CalvikError::Validation(
+            "message body exceeds maximum 1600 characters".into(),
+        )));
+    }
+    if let Some(ref cb) = req.status_callback_url {
+        validate_webhook_url(cb, state.allow_private_webhooks)?;
+    }
+    if req.template_name.is_some() && channel != "whatsapp" {
+        return Err(ApiError(CalvikError::Validation(
+            "template_name is only supported for 'whatsapp' channel".into(),
+        )));
+    }
+    if let Some(ref cat) = req.template_category {
+        let up = cat.trim().to_ascii_uppercase();
+        if !matches!(up.as_str(), "UTILITY" | "AUTHENTICATION" | "MARKETING") {
+            return Err(ApiError(CalvikError::Validation(
+                "template_category must be UTILITY, AUTHENTICATION, or MARKETING".into(),
+            )));
+        }
+    }
+    if let Some(ref mtype) = req.media_type {
+        let low = mtype.trim().to_ascii_lowercase();
+        if !matches!(low.as_str(), "image" | "document" | "video" | "audio") {
+            return Err(ApiError(CalvikError::Validation(
+                "media_type must be image, document, video, or audio".into(),
+            )));
+        }
+        if req.media_url.as_deref().unwrap_or("").trim().is_empty() {
+            return Err(ApiError(CalvikError::Validation(
+                "media_url is required when media_type is specified".into(),
+            )));
+        }
+    }
     let from_e164 = normalize_e164(&req.from)?;
     let to_e164 = normalize_e164(&req.to)?;
     let seg_info = calculate_sms_segments(&req.body);
@@ -180,26 +220,73 @@ pub async fn send_message(
         ))));
     }
 
-    // Pre-flight balance check + atomic duplicate-proof reservation/deduction readiness
+    // Pre-flight balance & spend-cap check
     let est_unit_micros = if channel == "whatsapp" { 5000 } else { 8000 } * (seg_info.segments as i64);
-    let bal: i64 = sqlx::query_scalar("SELECT available_micros FROM tenant_balances WHERE tenant_id = $1 FOR UPDATE")
-        .bind(ctx.tenant_id)
-        .fetch_one(&mut *tx)
-        .await?;
+    let bal_row = sqlx::query(
+        "SELECT tb.available_micros, t.spend_cap_micros FROM tenant_balances tb JOIN tenants t ON t.id = tb.tenant_id WHERE tb.tenant_id = $1 FOR UPDATE OF tb",
+    )
+    .bind(ctx.tenant_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    let bal: i64 = bal_row.get("available_micros");
+    let spend_cap: i64 = bal_row.get("spend_cap_micros");
+    let net_spent: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(CASE WHEN entry_kind = 'charge' THEN -amount_signed_micros WHEN entry_kind = 'adjustment' AND reverses_entry_id IS NOT NULL THEN -amount_signed_micros ELSE 0 END), 0)::bigint FROM ledger_entries WHERE tenant_id = $1",
+    )
+    .bind(ctx.tenant_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if net_spent + est_unit_micros > spend_cap {
+        return Err(ApiError(CalvikError::InsufficientBalance(format!(
+            "tenant spend cap exceeded ({net_spent} + {est_unit_micros} > {spend_cap} micros)"
+        ))));
+    }
     if bal < est_unit_micros {
         return Err(ApiError(CalvikError::InsufficientBalance(format!(
             "insufficient balance ({bal} micros) for {channel} message costing {est_unit_micros} micros"
         ))));
     }
 
+    // Require active carrier credentials in Providers Vault before accepting message
+    let provider_name: Option<String> = sqlx::query_scalar(
+        "SELECT provider FROM provider_credentials WHERE tenant_id = $1 AND channel = $2 AND is_active = true ORDER BY updated_at DESC LIMIT 1",
+    )
+    .bind(ctx.tenant_id)
+    .bind(&channel)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let provider_used = provider_name.ok_or_else(|| {
+        ApiError(CalvikError::Provider(format!(
+            "no active '{channel}' carrier credentials configured; add your API key in Providers Vault (/providers)"
+        )))
+    })?;
+    if (provider_used == "mock" || provider_used == "sandbox") && !state.mock_allowed() {
+        return Err(ApiError(CalvikError::Provider(
+            "mock carrier provider is disabled in production mode".into(),
+        )));
+    }
+    let delivery_mode = if provider_used == "mock" || provider_used == "sandbox" {
+        "simulated"
+    } else {
+        "live_carrier"
+    };
+    let metadata_json = json!({
+        "template_name": req.template_name,
+        "template_category": req.template_category,
+        "template_variables": req.template_variables,
+        "media_url": req.media_url,
+        "media_type": req.media_type,
+        "media_filename": req.media_filename
+    });
+
     let msg_id = new_uuid_v7();
     sqlx::query(
         r#"
         INSERT INTO messages (
             id, tenant_id, idempotency_key, channel, direction, from_addr, to_addr, body,
-            encoding, segments, status, adapter_used, delivery_mode, status_callback_url
+            encoding, segments, status, adapter_used, delivery_mode, status_callback_url, metadata_json
         )
-        VALUES ($1, $2, $3, $4, 'outbound', $5, $6, $7, $8, $9, 'queued', 'sandbox', 'simulated', $10)
+        VALUES ($1, $2, $3, $4, 'outbound', $5, $6, $7, $8, $9, 'queued', $10, $11, $12, $13)
         "#,
     )
     .bind(msg_id)
@@ -211,7 +298,10 @@ pub async fn send_message(
     .bind(&req.body)
     .bind(seg_info.encoding)
     .bind(seg_info.segments)
+    .bind(&provider_used)
+    .bind(delivery_mode)
     .bind(&req.status_callback_url)
+    .bind(&metadata_json)
     .execute(&mut *tx)
     .await?;
 
@@ -226,7 +316,13 @@ pub async fn send_message(
             "from": from_e164,
             "to": to_e164,
             "body": req.body,
-            "segments": seg_info.segments
+            "segments": seg_info.segments,
+            "template_name": req.template_name,
+            "template_category": req.template_category,
+            "template_variables": req.template_variables,
+            "media_url": req.media_url,
+            "media_type": req.media_type,
+            "media_filename": req.media_filename
         }),
         None,
     )
@@ -240,7 +336,9 @@ pub async fn send_message(
         "encoding": seg_info.encoding,
         "segments": seg_info.segments,
         "status": "queued",
-        "delivery_mode": "simulated",
+        "adapter_used": provider_used,
+        "delivery_mode": delivery_mode,
+        "metadata": metadata_json,
         "idempotency_key": idem_key,
         "created_at": Utc::now()
     });
@@ -273,6 +371,16 @@ pub async fn simulate_inbound_message(
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let ctx = authenticate_tenant(&state, &headers, "messages:write").await?;
     let channel = req.channel.trim().to_ascii_lowercase();
+    if channel != "sms" && channel != "whatsapp" {
+        return Err(ApiError(CalvikError::Validation(
+            "channel must be 'sms' or 'whatsapp'".into(),
+        )));
+    }
+    if req.body.trim().is_empty() || req.body.chars().count() > 1600 {
+        return Err(ApiError(CalvikError::Validation(
+            "inbound message body must be between 1 and 1600 characters".into(),
+        )));
+    }
     let from_e164 = normalize_e164(&req.from)?;
     let to_e164 = normalize_e164(&req.to)?;
     let seg_info = calculate_sms_segments(&req.body);
@@ -285,7 +393,7 @@ pub async fn simulate_inbound_message(
             id, tenant_id, channel, direction, from_addr, to_addr, body,
             encoding, segments, status, adapter_used, delivery_mode
         )
-        VALUES ($1, $2, $3, 'inbound', $4, $5, $6, $7, $8, 'delivered', 'sandbox', 'simulated')
+        VALUES ($1, $2, $3, 'inbound', $4, $5, $6, $7, $8, 'delivered', 'inbound_webhook', 'live_carrier')
         "#,
     )
     .bind(msg_id)
@@ -339,13 +447,6 @@ pub async fn simulate_inbound_message(
     .await?;
 
     tx.commit().await?;
-    let _ = (OutboundMessageRequest {
-        channel: channel.clone(),
-        from_addr: from_e164.clone(),
-        to_addr: to_e164.clone(),
-        body: req.body.clone(),
-        segments: seg_info.segments,
-    }, LiveCarrierRegistry::new());
 
     Ok((
         StatusCode::CREATED,

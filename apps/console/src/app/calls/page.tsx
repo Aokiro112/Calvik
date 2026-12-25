@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ConsoleShell } from "@/components/ConsoleShell";
-import { apiDownload, apiFetch } from "@/lib/api";
+import { API_URL, apiDownload, apiFetch } from "@/lib/api";
 
 interface CallSummary {
   id: string;
@@ -27,6 +27,9 @@ export default function CallHistoryPage() {
   const [calls, setCalls] = useState<CallSummary[]>([]);
   const [detail, setDetail] = useState<CallDetail | null>(null);
   const [statusFilter, setStatusFilter] = useState("");
+  const [signedAudioUrl, setSignedAudioUrl] = useState("");
+  const [signedExpiresAt, setSignedExpiresAt] = useState("");
+  const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
   async function load() {
@@ -39,8 +42,11 @@ export default function CallHistoryPage() {
     load().catch((e) => setErr(e.message));
   }, [statusFilter]);
 
-  async function inspectCall(id: string) {
+  async function inspectCall(id: string, clearStatus = true) {
     setErr("");
+    if (clearStatus) setMsg("");
+    setSignedAudioUrl("");
+    setSignedExpiresAt("");
     try {
       const res = await apiFetch<CallDetail>(`/v1/calls/${id}`);
       setDetail(res);
@@ -49,8 +55,40 @@ export default function CallHistoryPage() {
     }
   }
 
+  async function generateSignedUrl(callId: string) {
+    setErr("");
+    setMsg("");
+    try {
+      const res = await apiFetch<{ download_path: string; expires_at: string }>(`/v1/calls/${callId}/recording/signed-url`, {
+        method: "POST",
+      });
+      const fullUrl = `${API_URL}${res.download_path}`;
+      setSignedAudioUrl(fullUrl);
+      setSignedExpiresAt(res.expires_at);
+      setMsg(`Signed download URL generated (expires ${res.expires_at}).`);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Failed to generate signed URL");
+    }
+  }
+
+  async function deleteRecording(callId: string) {
+    setErr("");
+    setMsg("");
+    try {
+      await apiFetch(`/v1/calls/${callId}/recording`, { method: "DELETE" });
+      setSignedAudioUrl("");
+      setSignedExpiresAt("");
+      setMsg("Recording deleted from S3 storage and database.");
+      await inspectCall(callId, false);
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Failed to delete recording");
+    }
+  }
+
   return (
     <ConsoleShell title="Call History & Transcripts" subtitle="Inspect SIP crankback attempts, Voice AI latency metrics, and WAV recordings.">
+      {msg && <div className="mb-4 p-3 rounded border border-emerald-700/40 bg-emerald-50 text-xs text-emerald-900">{msg}</div>}
       {err && <div className="mb-4 p-3 rounded border border-[#A54E46] bg-[#A54E46]/10 text-xs text-[#7c2f28]">{err}</div>}
 
       <div className="mb-4 flex gap-3 items-center">
@@ -103,16 +141,42 @@ export default function CallHistoryPage() {
           ) : (
             <>
               <div className="text-xs space-y-1">
-                <div className="font-mono text-[11px]">Room: {detail.call.livekit_room}</div>
+                <div className="font-mono text-[11px] break-all">Room: {detail.call.livekit_room}</div>
                 <div>Summary: {detail.call.summary || "Session in progress"}</div>
                 {detail.call.recording_s3_key && (
-                  <button
-                    type="button"
-                    onClick={() => apiDownload(`/v1/calls/${detail.call.id}/recording`, `recording-${detail.call.id}.wav`)}
-                    className="mt-2 px-3 py-1.5 rounded bg-[#A54E46] text-[#F4EDDE] text-xs font-medium"
-                  >
-                    Download Recording (.wav)
-                  </button>
+                  <div className="mt-2 space-y-2">
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => apiDownload(`/v1/calls/${detail.call.id}/recording`, `recording-${detail.call.id}.wav`)}
+                        className="px-3 py-1.5 rounded bg-[#A54E46] text-[#F4EDDE] text-xs font-medium"
+                      >
+                        Download Recording (.wav)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => generateSignedUrl(detail.call.id)}
+                        className="px-3 py-1.5 rounded border border-black/20 bg-white text-xs font-medium"
+                      >
+                        Play / Signed URL
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteRecording(detail.call.id)}
+                        className="px-3 py-1.5 rounded border border-[#A54E46]/40 text-[#7c2f28] bg-white text-xs font-medium"
+                      >
+                        Delete Recording
+                      </button>
+                    </div>
+                    {signedAudioUrl && (
+                      <div className="p-2 rounded border border-black/10 bg-white space-y-1">
+                        <audio controls src={signedAudioUrl} className="w-full h-8" />
+                        <div className="font-mono text-[10px] break-all text-[#63625f]">
+                          Signed until {signedExpiresAt}: {signedAudioUrl}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
 

@@ -159,6 +159,7 @@ pub async fn complete_idempotency_tx(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn record_audit_log_tx(
     tx: &mut Transaction<'_, Postgres>,
     tenant_id: Option<Uuid>,

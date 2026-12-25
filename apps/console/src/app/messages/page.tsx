@@ -22,10 +22,14 @@ interface MsgItem {
 export default function MessagesPage() {
   const [messages, setMessages] = useState<MsgItem[]>([]);
   const [channel, setChannel] = useState("sms");
-  const [fromAddr, setFromAddr] = useState("+15550100001");
-  const [toAddr, setToAddr] = useState("+14155550199");
-  const [body, setBody] = useState("Your Calvik appointment is confirmed for Friday at 10:00.");
+  const [fromAddr, setFromAddr] = useState("");
+  const [toAddr, setToAddr] = useState("");
+  const [body, setBody] = useState("");
   const [idemKey, setIdemKey] = useState("");
+  const [tplName, setTplName] = useState("");
+  const [tplCategory, setTplCategory] = useState("UTILITY");
+  const [mediaType, setMediaType] = useState("");
+  const [mediaUrl, setMediaUrl] = useState("");
   const [filterChan, setFilterChan] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [searchQ, setSearchQ] = useState("");
@@ -55,12 +59,22 @@ export default function MessagesPage() {
       const res = await apiFetch<{ id: string; status: string; segments: number }>("/v1/messages", {
         method: "POST",
         idempotencyKey: idemKey || undefined,
-        body: JSON.stringify({ channel, from: fromAddr, to: toAddr, body }),
+        body: JSON.stringify({
+          channel,
+          from: fromAddr,
+          to: toAddr,
+          body,
+          template_name: channel === "whatsapp" && tplName.trim() ? tplName.trim() : undefined,
+          template_category: channel === "whatsapp" && tplName.trim() ? tplCategory : undefined,
+          media_type: channel === "whatsapp" && mediaType ? mediaType : undefined,
+          media_url: channel === "whatsapp" && mediaUrl.trim() ? mediaUrl.trim() : undefined,
+        }),
       });
       setStatusMsg(`Queued ${res.id} (${res.segments} segment(s)) -> outbox dispatching.`);
+      await load();
       setTimeout(() => {
         load().catch(() => {});
-      }, 600);
+      }, 700);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Failed to send message");
     } finally {
@@ -84,14 +98,21 @@ export default function MessagesPage() {
   }
 
   async function handleOptIn() {
-    await apiFetch(`/v1/opt-outs/${encodeURIComponent(toAddr)}`, { method: "DELETE" });
-    setStatusMsg(`Removed opt-out block for ${toAddr}.`);
+    setErr("");
+    setStatusMsg("");
+    try {
+      await apiFetch(`/v1/opt-outs/${encodeURIComponent(toAddr)}`, { method: "DELETE" });
+      setStatusMsg(`Removed opt-out block for ${toAddr}.`);
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Failed to clear opt-out");
+    }
   }
 
   return (
     <ConsoleShell
       title="Programmable Messaging (SMS & WhatsApp)"
-      subtitle="PostgreSQL transactional outbox -> NATS JetStream -> trait adapters (sandbox simulated unless carrier keys attached)."
+      subtitle="PostgreSQL transactional outbox -> NATS JetStream -> live carrier adapters (requires provider keys in Vault)."
     >
       {statusMsg && <div className="mb-4 p-3 rounded border border-emerald-700/40 bg-emerald-50 text-xs text-emerald-900">{statusMsg}</div>}
       {err && <div className="mb-4 p-3 rounded border border-[#A54E46] bg-[#A54E46]/10 text-xs text-[#7c2f28]">{err}</div>}
@@ -107,11 +128,11 @@ export default function MessagesPage() {
           </div>
           <div>
             <label htmlFor="msg-from" className="block text-xs font-medium mb-1">From (E.164)</label>
-            <input id="msg-from" required value={fromAddr} onChange={(e) => setFromAddr(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-xs font-mono" />
+            <input id="msg-from" required value={fromAddr} onChange={(e) => setFromAddr(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-xs font-mono" placeholder="+1..." />
           </div>
           <div>
             <label htmlFor="msg-to" className="block text-xs font-medium mb-1">To (E.164)</label>
-            <input id="msg-to" required value={toAddr} onChange={(e) => setToAddr(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-xs font-mono" />
+            <input id="msg-to" required value={toAddr} onChange={(e) => setToAddr(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-xs font-mono" placeholder="+1..." />
           </div>
           <div>
             <label htmlFor="msg-idem" className="block text-xs font-medium mb-1">Idempotency-Key (optional)</label>
@@ -120,14 +141,43 @@ export default function MessagesPage() {
         </div>
         <div>
           <label htmlFor="msg-body" className="block text-xs font-medium mb-1">Message Body</label>
-          <textarea id="msg-body" required rows={2} value={body} onChange={(e) => setBody(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-sm" />
+          <textarea id="msg-body" required rows={2} value={body} onChange={(e) => setBody(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-sm" placeholder="Enter SMS or WhatsApp message text..." />
         </div>
+        {channel === "whatsapp" && (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-1 border-t border-black/10">
+            <div>
+              <label htmlFor="msg-tpl" className="block text-xs font-medium mb-1">WA Template Name (optional)</label>
+              <input id="msg-tpl" value={tplName} onChange={(e) => setTplName(e.target.value)} className="w-full rounded border border-black/20 bg-white px-2.5 py-1.5 text-xs font-mono" placeholder="welcome_v1" />
+            </div>
+            <div>
+              <label htmlFor="msg-tpl-cat" className="block text-xs font-medium mb-1">Template Category</label>
+              <select id="msg-tpl-cat" value={tplCategory} onChange={(e) => setTplCategory(e.target.value)} className="w-full rounded border border-black/20 bg-white px-2.5 py-1.5 text-xs">
+                <option value="UTILITY">UTILITY</option>
+                <option value="AUTHENTICATION">AUTHENTICATION</option>
+                <option value="MARKETING">MARKETING</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="msg-media-type" className="block text-xs font-medium mb-1">Media Type (optional)</label>
+              <select id="msg-media-type" value={mediaType} onChange={(e) => setMediaType(e.target.value)} className="w-full rounded border border-black/20 bg-white px-2.5 py-1.5 text-xs">
+                <option value="">None</option>
+                <option value="image">image</option>
+                <option value="document">document</option>
+                <option value="video">video</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="msg-media-url" className="block text-xs font-medium mb-1">Media URL</label>
+              <input id="msg-media-url" value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)} className="w-full rounded border border-black/20 bg-white px-2.5 py-1.5 text-xs font-mono" placeholder="https://example.com/file.pdf" />
+            </div>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <button type="submit" disabled={busy} className="px-4 py-2 rounded bg-[#A54E46] text-[#F4EDDE] text-xs font-medium disabled:opacity-50">
             {busy ? "Queueing..." : "Send message"}
           </button>
           <button type="button" onClick={handleInboundStop} className="px-3 py-2 rounded border border-black/20 text-xs">
-            Simulate inbound STOP
+            Trigger inbound STOP
           </button>
           <button type="button" onClick={handleOptIn} className="px-3 py-2 rounded border border-black/20 text-xs">
             Clear opt-out

@@ -5,8 +5,8 @@ use uuid::Uuid;
 
 pub async fn create_pool(database_url: &str) -> anyhow::Result<PgPool> {
     PgPoolOptions::new()
-        .max_connections(25)
-        .acquire_timeout(Duration::from_secs(5))
+        .max_connections(40)
+        .acquire_timeout(Duration::from_secs(10))
         .connect(database_url)
         .await
         .context("failed to connect to PostgreSQL")

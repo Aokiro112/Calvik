@@ -31,9 +31,13 @@ if (-not (Test-Path $EnvFile)) {
     $kekBytes = New-Object byte[] 32; $rng.GetBytes($kekBytes)
     $jwtBytes = New-Object byte[] 32; $rng.GetBytes($jwtBytes)
     $pgBytes  = New-Object byte[] 16; $rng.GetBytes($pgBytes)
+    $s3Bytes  = New-Object byte[] 16; $rng.GetBytes($s3Bytes)
+    $lkBytes  = New-Object byte[] 8;  $rng.GetBytes($lkBytes)
     $kekB64 = [Convert]::ToBase64String($kekBytes)
     $jwtHex = ([BitConverter]::ToString($jwtBytes) -replace "-", "").ToLower()
     $pgHex  = ([BitConverter]::ToString($pgBytes) -replace "-", "").ToLower()
+    $s3Hex  = ([BitConverter]::ToString($s3Bytes) -replace "-", "").ToLower()
+    $lkHex  = ([BitConverter]::ToString($lkBytes) -replace "-", "").ToLower()
 
     @"
 CALVIK_ENV=development
@@ -54,10 +58,10 @@ REDIS_URL=redis://127.0.0.1:56379
 NATS_URL=nats://127.0.0.1:54222
 S3_ENDPOINT=http://127.0.0.1:59000
 S3_BUCKET=calvik-recordings
-S3_ACCESS_KEY=calvikadmin
-S3_SECRET_KEY=calvikadminsecret
+S3_ACCESS_KEY=ck_s3_$lkHex
+S3_SECRET_KEY=$s3Hex
 LIVEKIT_URL=ws://127.0.0.1:57880
-LIVEKIT_API_KEY=devkey
+LIVEKIT_API_KEY=lk_key_$lkHex
 LIVEKIT_API_SECRET=lk_$jwtHex
 CALVIK_ACTIVE_KEK_ID=v1
 CALVIK_KEKS=v1:$kekB64

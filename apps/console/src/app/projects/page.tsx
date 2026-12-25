@@ -26,7 +26,7 @@ export default function ProjectsPage() {
   const [orgs, setOrgs] = useState<OrgItem[]>([]);
   const [name, setName] = useState("");
   const [orgId, setOrgId] = useState("");
-  const [mode, setMode] = useState("sandbox");
+  const [mode, setMode] = useState("live");
   const [rateRpm, setRateRpm] = useState("600");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -85,6 +85,27 @@ export default function ProjectsPage() {
     }
   }
 
+  async function updateSpendCap(p: ProjectItem, usdRaw: string | null) {
+    if (!usdRaw) return;
+    const micros = Math.round(Number(usdRaw) * 1_000_000);
+    if (!Number.isFinite(micros) || micros < 0) {
+      setErr("Spend cap must be a valid non-negative USD amount.");
+      return;
+    }
+    setErr("");
+    setMsg("");
+    try {
+      await apiFetch(`/console/projects/${p.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ spend_cap_micros: micros }),
+      });
+      setMsg(`Updated ${p.name} spend cap to $${(micros / 1_000_000).toFixed(2)}.`);
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Spend cap update failed");
+    }
+  }
+
   function switchProject(id: string) {
     setActiveTenantId(id);
     window.location.href = "/overview";
@@ -134,6 +155,7 @@ export default function ProjectsPage() {
               <th className="p-3">Project</th>
               <th className="p-3">Mode</th>
               <th className="p-3">Balance</th>
+              <th className="p-3">Spend Cap</th>
               <th className="p-3">Rate Limit</th>
               <th className="p-3">DEK</th>
               <th className="p-3">Actions</th>
@@ -148,14 +170,22 @@ export default function ProjectsPage() {
                 </td>
                 <td className="p-3 uppercase font-mono">{p.mode}</td>
                 <td className="p-3 font-mono">{formatMicros(p.available_micros)}</td>
+                <td className="p-3 font-mono">{formatMicros(p.spend_cap_micros)}</td>
                 <td className="p-3 font-mono">{p.rate_limit_rpm}/min</td>
                 <td className="p-3 font-mono">v{p.active_dek_version}</td>
-                <td className="p-3 flex gap-2">
+                <td className="p-3 flex flex-wrap gap-2">
                   <button type="button" onClick={() => switchProject(p.id)} className="px-2.5 py-1 rounded bg-[#28282A] text-[#F4EDDE] text-[11px]">
                     Select
                   </button>
                   <button type="button" onClick={() => toggleMode(p)} className="px-2.5 py-1 rounded border border-black/20 text-[11px]">
                     Toggle mode
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSpendCap(p, window.prompt(`New spend cap (USD) for ${p.name}:`, (p.spend_cap_micros / 1_000_000).toFixed(2)))}
+                    className="px-2.5 py-1 rounded border border-black/20 text-[11px]"
+                  >
+                    Set cap
                   </button>
                 </td>
               </tr>

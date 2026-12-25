@@ -19,8 +19,8 @@ interface AgentItem {
 export default function NumbersPage() {
   const [numbers, setNumbers] = useState<NumberItem[]>([]);
   const [agents, setAgents] = useState<AgentItem[]>([]);
-  const [e164, setE164] = useState("+15550109001");
-  const [friendly, setFriendly] = useState("Support Line");
+  const [e164, setE164] = useState("");
+  const [friendly, setFriendly] = useState("");
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
 
@@ -68,8 +68,15 @@ export default function NumbersPage() {
 
   async function handleRelease(id: string) {
     if (!window.confirm("Release this phone number from project inventory?")) return;
-    await apiFetch(`/v1/numbers/${id}`, { method: "DELETE" });
-    await load();
+    setErr("");
+    setMsg("");
+    try {
+      await apiFetch(`/v1/numbers/${id}`, { method: "DELETE" });
+      setMsg("Released phone number.");
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Release failed");
+    }
   }
 
   return (
@@ -80,11 +87,11 @@ export default function NumbersPage() {
       <form onSubmit={handleProvision} className="mb-6 bg-[#faf6ec] border border-black/15 rounded-lg p-4 flex flex-col sm:flex-row gap-3 items-end">
         <div className="flex-1">
           <label htmlFor="num-e164" className="block text-xs font-medium mb-1">E.164 Number</label>
-          <input id="num-e164" required value={e164} onChange={(e) => setE164(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-sm font-mono" />
+          <input id="num-e164" required value={e164} onChange={(e) => setE164(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-sm font-mono" placeholder="+1..." />
         </div>
         <div className="flex-1">
           <label htmlFor="num-name" className="block text-xs font-medium mb-1">Friendly Name</label>
-          <input id="num-name" required value={friendly} onChange={(e) => setFriendly(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-sm" />
+          <input id="num-name" required value={friendly} onChange={(e) => setFriendly(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-sm" placeholder="Main Inbound Line" />
         </div>
         <button type="submit" className="px-4 py-2 rounded bg-[#A54E46] text-[#F4EDDE] text-sm font-medium">
           Provision number

@@ -15,7 +15,7 @@ interface VerifyItem {
 
 export default function VerifyPage() {
   const [list, setList] = useState<VerifyItem[]>([]);
-  const [to, setTo] = useState("+14155550199");
+  const [to, setTo] = useState("");
   const [channel, setChannel] = useState("sms");
   const [vid, setVid] = useState("");
   const [code, setCode] = useState("");
@@ -36,13 +36,12 @@ export default function VerifyPage() {
     setErr("");
     setMsg("");
     try {
-      const res = await apiFetch<{ id: string; sandbox_code?: string }>("/v1/verify/start", {
+      const res = await apiFetch<{ id: string }>("/v1/verify/start", {
         method: "POST",
         body: JSON.stringify({ to, channel }),
       });
       setVid(res.id);
-      if (res.sandbox_code) setCode(res.sandbox_code);
-      setMsg(`OTP started (${res.id})${res.sandbox_code ? ` · Sandbox OTP: ${res.sandbox_code}` : ""}`);
+      setMsg(`OTP verification dispatched via live carrier (${res.id}).`);
       await load();
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Start failed");
@@ -58,10 +57,29 @@ export default function VerifyPage() {
         method: "POST",
         body: JSON.stringify({ verification_id: vid || undefined, to, code }),
       });
-      setMsg(res.valid ? "Verification approved & billed once." : "Incorrect code; attempt incremented.");
+      if (res.valid) {
+        setMsg("Verification approved & billed once.");
+      } else {
+        setErr("Incorrect code; attempt incremented.");
+      }
       await load();
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Check failed");
+    }
+  }
+
+  async function triggerFallback(id: string) {
+    setErr("");
+    setMsg("");
+    try {
+      const res = await apiFetch<{ channel: string; attempted_channels: string[] }>(`/v1/verify/${id}/fallback`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      setMsg(`OTP fallback switched to ${res.channel} (attempted: ${res.attempted_channels.join(" -> ")}).`);
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Fallback failed");
     }
   }
 
@@ -84,6 +102,7 @@ export default function VerifyPage() {
                 <option value="sms">sms</option>
                 <option value="whatsapp">whatsapp</option>
                 <option value="voice">voice</option>
+                <option value="auto">auto (WhatsApp → SMS → Voice)</option>
               </select>
             </div>
           </div>
@@ -118,6 +137,7 @@ export default function VerifyPage() {
               <th className="p-3">Channel</th>
               <th className="p-3">Attempts</th>
               <th className="p-3">Status</th>
+              <th className="p-3">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -127,6 +147,13 @@ export default function VerifyPage() {
                 <td className="p-3 font-mono">{v.channel}</td>
                 <td className="p-3 font-mono">{v.attempts}</td>
                 <td className="p-3 font-mono">{v.status}</td>
+                <td className="p-3">
+                  {v.status === "pending" && (
+                    <button type="button" onClick={() => triggerFallback(v.id)} className="px-2 py-1 rounded border border-black/20 text-[11px]">
+                      Fallback
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

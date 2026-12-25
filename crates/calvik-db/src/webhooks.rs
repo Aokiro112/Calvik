@@ -146,6 +146,7 @@ pub fn backoff_seconds_with_jitter(attempt: i32) -> i64 {
     (base + (base * jitter) / 100).max(1)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn mark_delivery_result(
     pool: &PgPool,
     delivery_id: Uuid,

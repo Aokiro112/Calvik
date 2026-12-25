@@ -17,8 +17,8 @@ interface CallItem {
 
 export default function ActiveCallsPage() {
   const [calls, setCalls] = useState<CallItem[]>([]);
-  const [dtmf, setDtmf] = useState("1");
-  const [transferTo, setTransferTo] = useState("+14155550999");
+  const [dtmf, setDtmf] = useState("");
+  const [transferTo, setTransferTo] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 

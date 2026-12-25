@@ -42,7 +42,7 @@ pub async fn record_idempotent_charge_tx(
     let entry_id = new_uuid_v7();
 
     let bal_row = sqlx::query(
-        "SELECT available_micros FROM tenant_balances WHERE tenant_id = $1 FOR UPDATE",
+        "SELECT tb.available_micros, tb.reserved_micros, t.spend_cap_micros FROM tenant_balances tb JOIN tenants t ON t.id = tb.tenant_id WHERE tb.tenant_id = $1 FOR UPDATE OF tb",
     )
     .bind(req.tenant_id)
     .fetch_optional(&mut **tx)
@@ -51,6 +51,7 @@ pub async fn record_idempotent_charge_tx(
     .ok_or_else(|| CalvikError::NotFound("tenant balance account not found".into()))?;
 
     let available: i64 = bal_row.get("available_micros");
+    let spend_cap: i64 = bal_row.get("spend_cap_micros");
 
     // Check first whether charge already exists before enforcing balance check on replay
     if let Some(existing) = sqlx::query(
@@ -67,6 +68,23 @@ pub async fn record_idempotent_charge_tx(
             ledger_entry_id: Some(existing.get("id")),
             balance_after_micros: existing.get("balance_after_micros"),
         });
+    }
+
+    if total_charge > 0 {
+        let net_spent: i64 = sqlx::query_scalar(
+            "SELECT COALESCE(SUM(CASE WHEN entry_kind = 'charge' THEN -amount_signed_micros WHEN entry_kind = 'adjustment' AND reverses_entry_id IS NOT NULL THEN -amount_signed_micros ELSE 0 END), 0)::bigint FROM ledger_entries WHERE tenant_id = $1",
+        )
+        .bind(req.tenant_id)
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(|e| CalvikError::Internal(format!("spend cap lookup failed: {e}")))?;
+
+        if net_spent + total_charge > spend_cap {
+            return Err(CalvikError::InsufficientBalance(format!(
+                "tenant spend cap exceeded (net spent {} + {} > cap {} micros)",
+                net_spent, total_charge, spend_cap
+            )));
+        }
     }
 
     if available < total_charge {
@@ -199,12 +217,141 @@ pub async fn topup_tenant_balance(
     }
 }
 
+/// Duplicate-proof compensating refund: reverses a `'charge'` row at most once via `reverses_entry_id UNIQUE`.
+pub async fn refund_ledger_entry(
+    pool: &PgPool,
+    tenant_id: Uuid,
+    original_entry_id: Uuid,
+    reason: &str,
+) -> Result<ChargeOutcome> {
+    let mut tx = crate::begin_tenant_tx(pool, tenant_id)
+        .await
+        .map_err(|e| CalvikError::Internal(e.to_string()))?;
+
+    let orig = sqlx::query(
+        "SELECT id, entry_kind, resource_type, resource_id, unit_type, units, carrier_cost_micros, fee_micros, amount_signed_micros FROM ledger_entries WHERE id = $1 AND tenant_id = $2",
+    )
+    .bind(original_entry_id)
+    .bind(tenant_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| CalvikError::Internal(e.to_string()))?
+    .ok_or_else(|| CalvikError::NotFound("ledger entry not found".into()))?;
+
+    let kind: String = orig.get("entry_kind");
+    if kind != "charge" {
+        return Err(CalvikError::Validation("only 'charge' entries can be refunded".into()));
+    }
+    let refund_amount: i64 = -orig.get::<i64, _>("amount_signed_micros");
+
+    let bal_row = sqlx::query(
+        "SELECT available_micros FROM tenant_balances WHERE tenant_id = $1 FOR UPDATE",
+    )
+    .bind(tenant_id)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|e| CalvikError::Internal(e.to_string()))?;
+    let current: i64 = bal_row.get("available_micros");
+
+    if let Some(existing) = sqlx::query(
+        "SELECT id, balance_after_micros FROM ledger_entries WHERE tenant_id = $1 AND reverses_entry_id = $2",
+    )
+    .bind(tenant_id)
+    .bind(original_entry_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| CalvikError::Internal(e.to_string()))?
+    {
+        tx.commit().await.map_err(|e| CalvikError::Internal(e.to_string()))?;
+        return Ok(ChargeOutcome {
+            inserted: false,
+            ledger_entry_id: Some(existing.get("id")),
+            balance_after_micros: existing.get("balance_after_micros"),
+        });
+    }
+
+    let next_balance = current + refund_amount;
+    let refund_id = new_uuid_v7();
+    let idem_key = format!("refund:{original_entry_id}");
+    let inserted = sqlx::query(
+        r#"
+        INSERT INTO ledger_entries (
+            id, tenant_id, idempotency_key, entry_kind, resource_type, resource_id,
+            unit_type, units, carrier_cost_micros, fee_micros, amount_signed_micros,
+            balance_after_micros, reverses_entry_id, description
+        )
+        VALUES ($1, $2, $3, 'adjustment', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        ON CONFLICT DO NOTHING
+        RETURNING id, balance_after_micros
+        "#,
+    )
+    .bind(refund_id)
+    .bind(tenant_id)
+    .bind(&idem_key)
+    .bind(orig.get::<String, _>("resource_type"))
+    .bind(orig.get::<String, _>("resource_id"))
+    .bind(orig.get::<String, _>("unit_type"))
+    .bind(-orig.get::<i32, _>("units"))
+    .bind(-orig.get::<i64, _>("carrier_cost_micros"))
+    .bind(-orig.get::<i64, _>("fee_micros"))
+    .bind(refund_amount)
+    .bind(next_balance)
+    .bind(original_entry_id)
+    .bind(reason)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| CalvikError::Internal(format!("refund insert failed: {e}")))?;
+
+    if let Some(ins) = inserted {
+        sqlx::query(
+            "UPDATE tenant_balances SET available_micros = available_micros + $2, version = version + 1, updated_at = now() WHERE tenant_id = $1",
+        )
+        .bind(tenant_id)
+        .bind(refund_amount)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| CalvikError::Internal(e.to_string()))?;
+        tx.commit().await.map_err(|e| CalvikError::Internal(e.to_string()))?;
+        Ok(ChargeOutcome {
+            inserted: true,
+            ledger_entry_id: Some(ins.get("id")),
+            balance_after_micros: ins.get("balance_after_micros"),
+        })
+    } else {
+        tx.commit().await.map_err(|e| CalvikError::Internal(e.to_string()))?;
+        Ok(ChargeOutcome {
+            inserted: false,
+            ledger_entry_id: None,
+            balance_after_micros: current,
+        })
+    }
+}
+
 pub async fn reserve_voice_hold(
     tx: &mut Transaction<'_, Postgres>,
     tenant_id: Uuid,
     call_id: Uuid,
     hold_micros: i64,
 ) -> Result<()> {
+    let cap_row = sqlx::query("SELECT spend_cap_micros FROM tenants WHERE id = $1")
+        .bind(tenant_id)
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(|e| CalvikError::Internal(e.to_string()))?;
+    let spend_cap: i64 = cap_row.get("spend_cap_micros");
+    let net_spent: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(CASE WHEN entry_kind = 'charge' THEN -amount_signed_micros WHEN entry_kind = 'adjustment' AND reverses_entry_id IS NOT NULL THEN -amount_signed_micros ELSE 0 END), 0)::bigint FROM ledger_entries WHERE tenant_id = $1",
+    )
+    .bind(tenant_id)
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(|e| CalvikError::Internal(e.to_string()))?;
+    if net_spent + hold_micros > spend_cap {
+        return Err(CalvikError::InsufficientBalance(format!(
+            "tenant spend cap exceeded for voice hold (spent {} + {} > cap {} micros)",
+            net_spent, hold_micros, spend_cap
+        )));
+    }
     let updated = sqlx::query(
         r#"
         UPDATE tenant_balances
@@ -294,6 +441,19 @@ pub async fn settle_voice_hold(
             .await
             .map_err(|e| CalvikError::Internal(e.to_string()))?;
         }
+    }
+
+    if duration_sec <= 0 && carrier_cost_micros == 0 && fee_micros == 0 {
+        let bal_after: i64 = sqlx::query_scalar("SELECT available_micros FROM tenant_balances WHERE tenant_id = $1")
+            .bind(tenant_id)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(|e| CalvikError::Internal(e.to_string()))?;
+        return Ok(ChargeOutcome {
+            inserted: false,
+            ledger_entry_id: None,
+            balance_after_micros: bal_after,
+        });
     }
 
     let units = ((duration_sec + 59) / 60).max(1);

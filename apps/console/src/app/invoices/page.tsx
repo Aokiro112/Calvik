@@ -29,9 +29,14 @@ export default function InvoicesPage() {
 
   async function generateInvoice() {
     setErr("");
-    await apiFetch("/v1/billing/invoices", { method: "POST" });
-    setMsg("Issued statement from current ledger entries.");
-    await load();
+    setMsg("");
+    try {
+      await apiFetch("/v1/billing/invoices", { method: "POST" });
+      setMsg("Issued statement from current ledger entries.");
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Failed to issue statement");
+    }
   }
 
   return (
