@@ -27,6 +27,14 @@ struct WorkerCtx {
     livekit_api_secret: String,
 }
 
+fn require_env(name: &str) -> anyhow::Result<String> {
+    std::env::var(name)
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| anyhow::anyhow!("missing required environment variable '{name}'; run `calvik init` or configure .env"))
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let _ = dotenvy::dotenv();
@@ -36,13 +44,10 @@ async fn main() -> anyhow::Result<()> {
         )
         .init();
 
-    let database_url = std::env::var("DATABASE_URL")
-        .unwrap_or_else(|_| "postgres://calvik:calvik_dev_password_change_me@127.0.0.1:55432/calvik".into());
-    let nats_url =
-        std::env::var("NATS_URL").unwrap_or_else(|_| "nats://127.0.0.1:54222".into());
-    let active_kek_id = std::env::var("CALVIK_ACTIVE_KEK_ID").unwrap_or_else(|_| "v1".into());
-    let raw_keks = std::env::var("CALVIK_KEKS")
-        .unwrap_or_else(|_| "v1:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=".into());
+    let database_url = require_env("DATABASE_URL")?;
+    let nats_url = require_env("NATS_URL")?;
+    let active_kek_id = require_env("CALVIK_ACTIVE_KEK_ID")?;
+    let raw_keks = require_env("CALVIK_KEKS")?;
 
     let pool = calvik_db::create_pool(&database_url).await?;
     calvik_db::run_migrations(&pool).await?;
@@ -52,24 +57,29 @@ async fn main() -> anyhow::Result<()> {
         .redirect(reqwest::redirect::Policy::none())
         .build()?;
 
+    let calvik_env = std::env::var("CALVIK_ENV").unwrap_or_else(|_| "development".into());
+    let enable_mock = !calvik_env.eq_ignore_ascii_case("production")
+        && std::env::var("CALVIK_ENABLE_MOCK_PROVIDERS")
+            .map(|v| v == "true" || v == "1")
+            .unwrap_or(false);
+
     let ctx = WorkerCtx {
         pool,
         keyring: Arc::new(KekKeyring::from_env_str(active_kek_id, &raw_keks)?),
-        adapters: Arc::new(LiveCarrierRegistry::new()),
+        adapters: Arc::new(LiveCarrierRegistry::with_mock_enabled(enable_mock)),
         http,
         worker_id: format!("wrk_{}", &Uuid::new_v4().simple().to_string()[..8]),
         allow_private_webhooks: std::env::var("CALVIK_ALLOW_PRIVATE_WEBHOOKS")
             .map(|v| v == "true" || v == "1")
             .unwrap_or(false),
-        livekit_url: std::env::var("LIVEKIT_URL").unwrap_or_else(|_| "ws://127.0.0.1:57880".into()),
-        livekit_api_key: std::env::var("LIVEKIT_API_KEY").unwrap_or_else(|_| "devkey".into()),
-        livekit_api_secret: std::env::var("LIVEKIT_API_SECRET")
-            .unwrap_or_else(|_| "devsecret_calvik_local_only_change_in_prod_32chars".into()),
+        livekit_url: require_env("LIVEKIT_URL")?,
+        livekit_api_key: require_env("LIVEKIT_API_KEY")?,
+        livekit_api_secret: require_env("LIVEKIT_API_SECRET")?,
     };
 
     tracing::info!(worker = %ctx.worker_id, "calvik-worker started");
 
-    let nats_client = match async_nats::connect(&nats_url).await {
+    let nats_client = match connect_nats_url(&nats_url).await {
         Ok(nc) => {
             tracing::info!("connected to NATS JetStream at {nats_url}");
             ensure_jetstream_streams(&nc).await;
@@ -115,9 +125,27 @@ async fn main() -> anyhow::Result<()> {
         call_reconciler_loop(c4).await;
     });
 
-    tokio::signal::ctrl_c().await?;
+    shutdown_signal().await;
     tracing::info!("calvik-worker shutting down cleanly");
     Ok(())
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        if let Ok(mut sig) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            sig.recv().await;
+        }
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = terminate => {},
+    }
 }
 
 async fn ensure_jetstream_streams(nc: &async_nats::Client) {
@@ -291,19 +319,31 @@ async fn process_message_dispatch(ctx: &WorkerCtx, payload: Value) -> anyhow::Re
     }
     tx_cred.commit().await?;
 
-    let adapter = ctx.adapters.select_messaging(chosen_provider.as_deref());
-    let delivery_res = adapter
-        .send_message(
-            &OutboundMessageRequest {
-                channel: channel.clone(),
-                from_addr: from,
-                to_addr: to.clone(),
-                body,
-                segments,
-            },
-            decrypted_creds.as_ref(),
-        )
-        .await;
+    let delivery_res = match ctx.adapters.select_messaging(chosen_provider.as_deref()) {
+        Ok(adapter) => {
+            adapter
+                .send_message(
+                    &OutboundMessageRequest {
+                        channel: channel.clone(),
+                        from_addr: from,
+                        to_addr: to.clone(),
+                        body,
+                        segments,
+                        template_name: payload["template_name"].as_str().map(str::to_string),
+                        template_category: payload["template_category"].as_str().map(str::to_string),
+                        template_variables: payload["template_variables"]
+                            .as_array()
+                            .map(|arr| arr.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()),
+                        media_url: payload["media_url"].as_str().map(str::to_string),
+                        media_type: payload["media_type"].as_str().map(str::to_string),
+                        media_filename: payload["media_filename"].as_str().map(str::to_string),
+                    },
+                    decrypted_creds.as_ref(),
+                )
+                .await
+        }
+        Err(e) => Err(e),
+    };
 
     let mut tx = calvik_db::begin_system_tx(&ctx.pool).await?;
     match delivery_res {
@@ -597,5 +637,33 @@ async fn call_reconciler_loop(ctx: WorkerCtx) {
             let _ = tx.commit().await;
         }
         let _ = (&ctx.livekit_url, &ctx.livekit_api_key, &ctx.livekit_api_secret);
+    }
+}
+
+async fn connect_nats_url(
+    nats_url: &str,
+) -> Result<async_nats::Client, async_nats::ConnectError> {
+    let target = calvik_core::security::parse_nats_target(nats_url);
+    if let Some((user, pass)) = target.user_pass {
+        return async_nats::ConnectOptions::with_user_and_password(user, pass)
+            .connect(&target.server_url)
+            .await;
+    }
+    if let Some(tok) = target.token {
+        return async_nats::ConnectOptions::with_token(tok)
+            .connect(&target.server_url)
+            .await;
+    }
+    async_nats::connect(&target.server_url).await
+}
+
+#[cfg(test)]
+mod tests {
+    use calvik_adapters::providers::LiveCarrierRegistry;
+
+    #[test]
+    fn worker_mock_registry_respects_flag() {
+        assert!(!LiveCarrierRegistry::new().mock_enabled());
+        assert!(LiveCarrierRegistry::with_mock_enabled(true).mock_enabled());
     }
 }

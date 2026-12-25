@@ -1,0 +1,246 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: always
+    env_file:
+      - path: .env.production
+        required: false
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-calvik_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_STRONG_POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-calvik}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-calvik_app} -d ${POSTGRES_DB:-calvik}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-CHANGE_ME_REDIS_PASSWORD}"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-CHANGE_ME_REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  nats:
+    image: nats:2.10-alpine
+    restart: always
+    command: ["-js", "-sd", "/data", "-m", "8222", "--user", "calvik", "--pass", "${NATS_PASSWORD:-CHANGE_ME_NATS_PASSWORD}"]
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+  minio:
+    image: chrislusf/seaweedfs:latest
+    restart: always
+    command: ["server", "-s3", "-s3.port=9000", "-master.port=9333", "-volume.port=8089", "-dir=/data"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-CHANGE_ME_S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-CHANGE_ME_S3_SECRET_KEY}
+    volumes:
+      - s3_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9333/cluster/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+  livekit:
+    image: livekit/livekit-server:latest
+    restart: always
+    command: --config /etc/livekit.yaml
+    environment:
+      REDIS_HOST: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-CHANGE_ME_REDIS_PASSWORD}
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-devkey}: ${LIVEKIT_API_SECRET:-devsecret_calvik_local_only_change_in_prod_32chars}"
+    volumes:
+      - ../livekit/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "${LIVEKIT_HTTP_PORT:-7880}:7880"
+      - "${LIVEKIT_TCP_PORT:-7881}:7881"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:7880/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+
+  otel-collector:
+    image: otel/opentelemetry-collector:latest
+    restart: always
+    command: ["--config=/etc/otel/otel-collector-config.yaml"]
+    volumes:
+      - ../otel/otel-collector-config.yaml:/etc/otel/otel-collector-config.yaml:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  calvik-api:
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile.rust
+      args:
+        BIN_NAME: calvik-api
+    restart: always
+    env_file:
+      - path: .env.production
+        required: false
+    environment:
+      CALVIK_ENV: production
+      CALVIK_ENABLE_MOCK_PROVIDERS: "false"
+      CALVIK_ALLOW_PRIVATE_WEBHOOKS: "false"
+      CALVIK_BIND_ADDR: 0.0.0.0:8080
+      DATABASE_URL: postgres://${POSTGRES_USER:-calvik_app}:${POSTGRES_PASSWORD:-CHANGE_ME_STRONG_POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-calvik}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-CHANGE_ME_REDIS_PASSWORD}@redis:6379
+      NATS_URL: nats://calvik:${NATS_PASSWORD:-CHANGE_ME_NATS_PASSWORD}@nats:4222
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_BUCKET: ${S3_BUCKET:-calvik-prod-recordings}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-CHANGE_ME_S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-CHANGE_ME_S3_SECRET_KEY}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      LIVEKIT_URL: ${LIVEKIT_URL:-ws://livekit:7880}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+
+  calvik-worker:
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile.rust
+      args:
+        BIN_NAME: calvik-worker
+    restart: always
+    env_file:
+      - path: .env.production
+        required: false
+    environment:
+      CALVIK_ENV: production
+      CALVIK_ENABLE_MOCK_PROVIDERS: "false"
+      CALVIK_ALLOW_PRIVATE_WEBHOOKS: "false"
+      DATABASE_URL: postgres://${POSTGRES_USER:-calvik_app}:${POSTGRES_PASSWORD:-CHANGE_ME_STRONG_POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-calvik}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-CHANGE_ME_REDIS_PASSWORD}@redis:6379
+      NATS_URL: nats://calvik:${NATS_PASSWORD:-CHANGE_ME_NATS_PASSWORD}@nats:4222
+      LIVEKIT_URL: ${LIVEKIT_URL:-ws://livekit:7880}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+  calvik-console:
+    build:
+      context: ../../apps/console
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8080}
+    restart: always
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8080}
+    depends_on:
+      calvik-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+  caddy:
+    image: caddy:2-alpine
+    restart: always
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+    environment:
+      CALVIK_DOMAIN: ${CALVIK_DOMAIN:-localhost}
+      CALVIK_ACME_EMAIL: ${CALVIK_ACME_EMAIL:-ops@calvik.example}
+    volumes:
+      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      calvik-api:
+        condition: service_healthy
+      calvik-console:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+volumes:
+  pg_data:
+  redis_data:
+  nats_data:
+  s3_data:
+  caddy_data:
+  caddy_config:

@@ -22,17 +22,21 @@ impl From<sqlx::Error> for ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
+        let mut retry_after: Option<u64> = None;
         let (status, code, msg) = match self.0 {
             CalvikError::Unauthorized(m) => (StatusCode::UNAUTHORIZED, "unauthorized", m),
             CalvikError::Forbidden(m) => (StatusCode::FORBIDDEN, "forbidden", m),
             CalvikError::NotFound(m) => (StatusCode::NOT_FOUND, "not_found", m),
             CalvikError::Conflict(m) => (StatusCode::CONFLICT, "conflict", m),
             CalvikError::Validation(m) => (StatusCode::BAD_REQUEST, "validation_error", m),
-            CalvikError::RateLimited { retry_after_secs } => (
-                StatusCode::TOO_MANY_REQUESTS,
-                "rate_limit_exceeded",
-                format!("rate limit exceeded; retry after {retry_after_secs}s"),
-            ),
+            CalvikError::RateLimited { retry_after_secs } => {
+                retry_after = Some(retry_after_secs);
+                (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    "rate_limit_exceeded",
+                    format!("rate limit exceeded; retry after {retry_after_secs}s"),
+                )
+            }
             CalvikError::InsufficientBalance(m) => {
                 (StatusCode::PAYMENT_REQUIRED, "insufficient_balance", m)
             }
@@ -50,16 +54,23 @@ impl IntoResponse for ApiError {
             CalvikError::Provider(m) => (StatusCode::BAD_GATEWAY, "provider_error", m),
             CalvikError::Internal(m) => (StatusCode::INTERNAL_SERVER_ERROR, "internal_error", m),
         };
-        (
+        let mut resp = (
             status,
             Json(json!({
                 "error": {
                     "code": code,
-                    "message": msg
+                    "message": msg,
+                    "retry_after_secs": retry_after
                 }
             })),
         )
-            .into_response()
+            .into_response();
+        if let Some(ra) = retry_after {
+            if let Ok(val) = axum::http::HeaderValue::from_str(&ra.to_string()) {
+                resp.headers_mut().insert(axum::http::header::RETRY_AFTER, val);
+            }
+        }
+        resp
     }
 }
 

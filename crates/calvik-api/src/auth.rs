@@ -22,6 +22,7 @@ pub struct TenantContext {
 
 impl TenantContext {
     pub fn require_scope(&self, scope: &str) -> ApiResult<()> {
+        tracing::trace!(tenant_id = %self.tenant_id, org_id = %self.org_id, required_scope = scope, "authorizing tenant scope");
         if self.actor_type == "console_user" {
             return Ok(());
         }

@@ -15,6 +15,9 @@
   handle /healthz {
     reverse_proxy calvik-api:8080
   }
+  handle /readyz {
+    reverse_proxy calvik-api:8080
+  }
   handle {
     reverse_proxy calvik-console:3002
   }

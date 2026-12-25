@@ -70,9 +70,13 @@ export default function ApiKeysPage() {
   }
 
   async function copySecret() {
-    await navigator.clipboard.writeText(newSecret);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
+    try {
+      await navigator.clipboard.writeText(newSecret);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setErr("Clipboard permission denied; copy secret manually from the banner.");
+    }
   }
 
   return (
@@ -100,7 +104,12 @@ export default function ApiKeysPage() {
             <label htmlFor="key-name" className="block text-xs font-medium mb-1">Key label</label>
             <input id="key-name" required value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded border border-black/20 bg-white px-3 py-2 text-sm" placeholder="Backend Dispatch Worker" />
           </div>
-          <button type="submit" disabled={busy || scopes.length === 0} className="px-4 py-2 rounded bg-[#A54E46] text-[#F4EDDE] text-sm font-medium disabled:opacity-50">
+          <button
+            type="submit"
+            disabled={busy || scopes.length === 0}
+            title={scopes.length === 0 ? "Select at least one permission scope" : undefined}
+            className="px-4 py-2 rounded bg-[#A54E46] text-[#F4EDDE] text-sm font-medium disabled:opacity-50"
+          >
             {busy ? "Generating..." : "Generate API key"}
           </button>
         </div>
@@ -138,6 +147,7 @@ export default function ApiKeysPage() {
                   <button
                     type="button"
                     disabled={Boolean(k.revoked_at)}
+                    title={k.revoked_at ? "Key has already been revoked" : "Revoke API key"}
                     onClick={() => handleRevoke(k.id)}
                     className="px-2.5 py-1 rounded border border-[#A54E46] text-[#A54E46] text-[11px] disabled:opacity-30"
                   >

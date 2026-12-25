@@ -4,6 +4,9 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Calvik Console — Developer Control Plane",
   description: "Self-hosted AI voice, messaging, webhook DLQ, and usage ledger dashboard.",
+  icons: {
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
+  },
 };
 
 export default function ConsoleRootLayout({

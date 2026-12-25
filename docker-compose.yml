@@ -78,6 +78,22 @@ services:
       redis:
         condition: service_healthy
 
+  livekit-sip:
+    image: livekit/sip:latest
+    restart: unless-stopped
+    command: ["--config", "/etc/sip.yaml"]
+    ports:
+      - "127.0.0.1:${CALVIK_SIP_PORT:-5060}:5060/udp"
+      - "127.0.0.1:${CALVIK_SIP_PORT:-5060}:5060/tcp"
+      - "127.0.0.1:10000-10020:10000-10020/udp"
+    volumes:
+      - ./deploy/livekit/sip.yaml:/etc/sip.yaml:ro
+    depends_on:
+      livekit:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
   otel-collector:
     image: otel/opentelemetry-collector:latest
     restart: unless-stopped

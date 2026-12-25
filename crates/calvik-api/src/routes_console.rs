@@ -93,16 +93,30 @@ pub async fn readyz(State(state): State<AppState>) -> (StatusCode, Json<Value>) 
         if g.is_none() {
             *g = AppState::try_connect_nats(&state.nats_url).await;
         }
-        g.is_some()
+        let ok = if let Some(conn) = g.as_ref() {
+            let connected =
+                conn.connection_state() == async_nats::connection::State::Connected;
+            if connected {
+                tokio::time::timeout(std::time::Duration::from_millis(700), conn.flush())
+                    .await
+                    .map(|r| r.is_ok())
+                    .unwrap_or(false)
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+        if !ok {
+            *g = None;
+        }
+        ok
     };
 
     let all_ok = pg_ok && redis_ok && nats_ok;
+    // API operates in degraded durability mode with DB outbox even if broker restarts.
     let code = if pg_ok {
-        if all_ok {
-            StatusCode::OK
-        } else {
-            StatusCode::OK // API operates in degraded durability mode with DB outbox even if broker restarts
-        }
+        StatusCode::OK
     } else {
         StatusCode::SERVICE_UNAVAILABLE
     };
@@ -172,8 +186,13 @@ pub async fn register(
         .execute(&mut *tx)
         .await?;
 
+    let initial_bal: i64 = std::env::var("CALVIK_INITIAL_BALANCE_MICROS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+
     sqlx::query(
-        "INSERT INTO tenants (id, org_id, slug, name, mode, spend_cap_micros) VALUES ($1, $2, $3, 'Default Project', 'sandbox', 50000000)",
+        "INSERT INTO tenants (id, org_id, slug, name, mode, spend_cap_micros) VALUES ($1, $2, $3, 'Default Project', 'live', 50000000)",
     )
     .bind(tenant_id)
     .bind(org_id)
@@ -181,41 +200,16 @@ pub async fn register(
     .execute(&mut *tx)
     .await?;
 
-    sqlx::query("INSERT INTO tenant_balances (tenant_id, available_micros) VALUES ($1, 10000000)")
+    sqlx::query("INSERT INTO tenant_balances (tenant_id, available_micros) VALUES ($1, $2)")
         .bind(tenant_id)
+        .bind(initial_bal)
         .execute(&mut *tx)
         .await?;
 
-    // Initialize tenant DEK v1 & initial sandbox DID + default SIP trunk & sandbox Voice AI agent
+    // Initialize tenant DEK v1 (user configures real DIDs, providers, SIP trunks & AI agents via Console/API)
     let keyring = state.keyring.read().await;
     calvik_db::vault::get_or_init_tenant_active_dek(&mut tx, &keyring, tenant_id).await?;
     drop(keyring);
-
-    let seed_num = format!("+1555{:07}", (tenant_id.as_u128() % 9_000_000 + 1_000_000) as u64);
-    sqlx::query(
-        "INSERT INTO phone_numbers (id, tenant_id, e164_number, friendly_name, capabilities) VALUES ($1, $2, $3, 'Sandbox Primary DID', ARRAY['sms','whatsapp','voice'])",
-    )
-    .bind(new_uuid_v7())
-    .bind(tenant_id)
-    .bind(&seed_num)
-    .execute(&mut *tx)
-    .await?;
-
-    sqlx::query(
-        "INSERT INTO sip_trunks (id, tenant_id, pool_name, provider, priority, weight, sip_uri, region) VALUES ($1, $2, 'default', 'sandbox-sip', 10, 100, 'sip:sandbox.calvik.local:5060', 'us-east')",
-    )
-    .bind(new_uuid_v7())
-    .bind(tenant_id)
-    .execute(&mut *tx)
-    .await?;
-
-    sqlx::query(
-        "INSERT INTO voice_agents (id, tenant_id, name, system_prompt, stt_provider, llm_provider, tts_provider) VALUES ($1, $2, 'Receptionist Agent', 'You are a helpful Calvik AI voice receptionist. Answer concisely and offer appointment help.', 'sandbox-stt', 'sandbox-llm', 'sandbox-tts')",
-    )
-    .bind(new_uuid_v7())
-    .bind(tenant_id)
-    .execute(&mut *tx)
-    .await?;
 
     record_audit_log_tx(
         &mut tx,
@@ -249,7 +243,7 @@ pub async fn register(
             "token": token,
             "user": { "id": user_id, "email": email, "full_name": req.full_name.trim(), "role": "owner" },
             "organization": { "id": org_id, "name": org_name, "slug": org_slug },
-            "default_tenant": { "id": tenant_id, "name": "Default Project", "slug": proj_slug, "mode": "sandbox" }
+            "default_tenant": { "id": tenant_id, "name": "Default Project", "slug": proj_slug, "mode": "live" }
         })),
     ))
 }
@@ -483,7 +477,7 @@ pub async fn create_project(
     if req.name.trim().is_empty() {
         return Err(ApiError(CalvikError::Validation("project name is required".into())));
     }
-    let mode = req.mode.unwrap_or_else(|| "sandbox".into());
+    let mode = req.mode.unwrap_or_else(|| "live".into());
     if mode != "sandbox" && mode != "live" {
         return Err(ApiError(CalvikError::Validation("mode must be sandbox or live".into())));
     }
@@ -527,8 +521,13 @@ pub async fn create_project(
     .execute(&mut *tx)
     .await?;
 
-    sqlx::query("INSERT INTO tenant_balances (tenant_id, available_micros) VALUES ($1, 10000000)")
+    let initial_bal: i64 = std::env::var("CALVIK_INITIAL_BALANCE_MICROS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    sqlx::query("INSERT INTO tenant_balances (tenant_id, available_micros) VALUES ($1, $2)")
         .bind(tenant_id)
+        .bind(initial_bal)
         .execute(&mut *tx)
         .await?;
 
@@ -714,12 +713,14 @@ pub async fn list_audit_logs(
     headers: HeaderMap,
 ) -> ApiResult<Json<Value>> {
     let ctx = authenticate_tenant(&state, &headers, "ledger:read").await?;
+    let mut tx = calvik_db::begin_tenant_tx(&state.pool, ctx.tenant_id).await?;
     let rows = sqlx::query(
         "SELECT id, actor_type, actor_id, action, target_type, target_id, diff_json, created_at FROM audit_logs WHERE tenant_id = $1 ORDER BY created_at DESC LIMIT 100",
     )
     .bind(ctx.tenant_id)
-    .fetch_all(&state.pool)
+    .fetch_all(&mut *tx)
     .await?;
+    tx.commit().await?;
 
     Ok(Json(json!({
         "logs": rows.into_iter().map(|r| json!({

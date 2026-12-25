@@ -6,11 +6,11 @@ license.workspace = true
 
 [dependencies]
 calvik-core = { path = "../calvik-core" }
-anyhow.workspace = true
 async-trait.workspace = true
 chrono.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tokio.workspace = true
 tracing.workspace = true
 uuid.workspace = true

@@ -23,11 +23,11 @@ interface AgentItem {
 export default function ProgrammableVoicePage() {
   const [trunks, setTrunks] = useState<TrunkItem[]>([]);
   const [agents, setAgents] = useState<AgentItem[]>([]);
-  const [fromAddr, setFromAddr] = useState("+15550100001");
-  const [toAddr, setToAddr] = useState("+14155550199");
+  const [fromAddr, setFromAddr] = useState("");
+  const [toAddr, setToAddr] = useState("");
   const [agentId, setAgentId] = useState("");
-  const [trunkUri, setTrunkUri] = useState("sip:primary-carrier.calvik.local:5060");
-  const [trunkProv, setTrunkProv] = useState("sandbox-sip");
+  const [trunkUri, setTrunkUri] = useState("");
+  const [trunkProv, setTrunkProv] = useState("telnyx");
   const [trunkPriority, setTrunkPriority] = useState("10");
   const [callOut, setCallOut] = useState<string>("");
   const [err, setErr] = useState("");
@@ -69,12 +69,13 @@ export default function ProgrammableVoicePage() {
   async function handleAddTrunk(e: React.FormEvent) {
     e.preventDefault();
     setErr("");
+    const parsedPri = Number.parseInt(trunkPriority, 10);
     try {
       await apiFetch("/v1/sip-trunks", {
         method: "POST",
         body: JSON.stringify({
           provider: trunkProv,
-          priority: Number(trunkPriority) || 10,
+          priority: Number.isNaN(parsedPri) ? 10 : parsedPri,
           sip_uri: trunkUri,
         }),
       });
@@ -85,8 +86,24 @@ export default function ProgrammableVoicePage() {
   }
 
   async function resetCircuit(id: string) {
-    await apiFetch(`/v1/sip-trunks/${id}/reset`, { method: "POST" });
-    await load();
+    setErr("");
+    try {
+      await apiFetch(`/v1/sip-trunks/${id}/reset`, { method: "POST" });
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Failed to reset trunk circuit");
+    }
+  }
+
+  async function deleteTrunk(id: string) {
+    if (!window.confirm("Remove this SIP trunk from routing pool?")) return;
+    setErr("");
+    try {
+      await apiFetch(`/v1/sip-trunks/${id}`, { method: "DELETE" });
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Failed to delete SIP trunk");
+    }
   }
 
   return (
@@ -102,11 +119,11 @@ export default function ProgrammableVoicePage() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="vc-from" className="block text-xs font-medium mb-1">From</label>
-              <input id="vc-from" required value={fromAddr} onChange={(e) => setFromAddr(e.target.value)} className="w-full rounded border border-black/20 bg-white px-2.5 py-2 text-xs font-mono" />
+              <input id="vc-from" required value={fromAddr} onChange={(e) => setFromAddr(e.target.value)} className="w-full rounded border border-black/20 bg-white px-2.5 py-2 text-xs font-mono" placeholder="+1... (provisioned DID)" />
             </div>
             <div>
               <label htmlFor="vc-to" className="block text-xs font-medium mb-1">To</label>
-              <input id="vc-to" required value={toAddr} onChange={(e) => setToAddr(e.target.value)} className="w-full rounded border border-black/20 bg-white px-2.5 py-2 text-xs font-mono" />
+              <input id="vc-to" required value={toAddr} onChange={(e) => setToAddr(e.target.value)} className="w-full rounded border border-black/20 bg-white px-2.5 py-2 text-xs font-mono" placeholder="+1... (callee E.164)" />
             </div>
           </div>
           <div>
@@ -129,7 +146,11 @@ export default function ProgrammableVoicePage() {
           <div className="grid grid-cols-3 gap-2">
             <div>
               <label htmlFor="tr-prov" className="block text-xs font-medium mb-1">Provider</label>
-              <input id="tr-prov" required value={trunkProv} onChange={(e) => setTrunkProv(e.target.value)} className="w-full rounded border border-black/20 bg-white px-2.5 py-2 text-xs" />
+              <select id="tr-prov" value={trunkProv} onChange={(e) => setTrunkProv(e.target.value)} className="w-full rounded border border-black/20 bg-white px-2.5 py-2 text-xs">
+                <option value="telnyx">telnyx</option>
+                <option value="twilio">twilio</option>
+                <option value="mock">mock (Local SIP Simulator)</option>
+              </select>
             </div>
             <div>
               <label htmlFor="tr-pri" className="block text-xs font-medium mb-1">Priority</label>
@@ -137,11 +158,11 @@ export default function ProgrammableVoicePage() {
             </div>
             <div>
               <label htmlFor="tr-uri" className="block text-xs font-medium mb-1">SIP URI</label>
-              <input id="tr-uri" required value={trunkUri} onChange={(e) => setTrunkUri(e.target.value)} className="w-full rounded border border-black/20 bg-white px-2.5 py-2 text-xs font-mono" />
+              <input id="tr-uri" required value={trunkUri} onChange={(e) => setTrunkUri(e.target.value)} className="w-full rounded border border-black/20 bg-white px-2.5 py-2 text-xs font-mono" placeholder="sip:sip.telnyx.com:5060" />
             </div>
           </div>
           <p className="text-[11px] text-[#63625f]">
-            Tip: URI containing <code>fail503</code> triggers sandbox SIP 503 failover; <code>busy486</code> tests terminal callee reject without failover.
+            Requires corresponding active Voice credentials stored in Providers Vault. Lowest priority tries first with automatic crankback on SIP 5xx.
           </p>
           <button type="submit" className="px-4 py-2 rounded bg-[#28282A] text-[#F4EDDE] text-xs font-medium">
             Add SIP trunk
@@ -169,9 +190,12 @@ export default function ProgrammableVoicePage() {
                 <td className="p-3 font-mono">{t.sip_uri}</td>
                 <td className="p-3 font-mono">{t.health_state}</td>
                 <td className="p-3 font-mono">{t.consecutive_failures} {t.last_error ? `(${t.last_error})` : ""}</td>
-                <td className="p-3">
+                <td className="p-3 flex gap-2">
                   <button type="button" onClick={() => resetCircuit(t.id)} className="px-2.5 py-1 rounded border border-black/20 text-[11px]">
                     Reset circuit
+                  </button>
+                  <button type="button" onClick={() => deleteTrunk(t.id)} className="px-2.5 py-1 rounded border border-[#A54E46] text-[#A54E46] text-[11px]">
+                    Delete
                   </button>
                 </td>
               </tr>

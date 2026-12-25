@@ -82,6 +82,9 @@ if [ ! -f "$CALVIK_HOME/.env" ]; then
   KEK="$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
   JWT="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
   PG_PW="$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  S3_AK="ck_s3_$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  S3_SK="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  LK_AK="lk_key_$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')"
   LK_SEC="lk_$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
   cat > "$CALVIK_HOME/.env" <<EOF
 CALVIK_ENV=development
@@ -102,10 +105,10 @@ REDIS_URL=redis://127.0.0.1:56379
 NATS_URL=nats://127.0.0.1:54222
 S3_ENDPOINT=http://127.0.0.1:59000
 S3_BUCKET=calvik-recordings
-S3_ACCESS_KEY=calvikadmin
-S3_SECRET_KEY=calvikadminsecret
+S3_ACCESS_KEY=${S3_AK}
+S3_SECRET_KEY=${S3_SK}
 LIVEKIT_URL=ws://127.0.0.1:57880
-LIVEKIT_API_KEY=devkey
+LIVEKIT_API_KEY=${LK_AK}
 LIVEKIT_API_SECRET=${LK_SEC}
 CALVIK_ACTIVE_KEK_ID=v1
 CALVIK_KEKS=v1:${KEK}
@@ -160,6 +163,11 @@ else
 #!/usr/bin/env sh
 set -eu
 HOME_DIR="$CALVIK_HOME"
+HTTP_PORT="\${CALVIK_HTTP_PORT:-8080}"
+if [ -f "\$HOME_DIR/.env" ]; then
+  ENV_PORT="\$(grep -E '^CALVIK_HTTP_PORT=' "\$HOME_DIR/.env" | head -n1 | cut -d= -f2- || true)"
+  [ -n "\$ENV_PORT" ] && HTTP_PORT="\$ENV_PORT"
+fi
 COMPOSE="docker compose --project-directory \$HOME_DIR -f \$HOME_DIR/docker-compose.yml --env-file \$HOME_DIR/.env"
 case "\${1:-help}" in
   up)
@@ -173,7 +181,7 @@ case "\${1:-help}" in
   down) shift; exec \$COMPOSE down "\$@" ;;
   status) exec \$COMPOSE ps ;;
   logs) shift; exec \$COMPOSE logs -f --tail 100 "\$@" ;;
-  doctor) \$COMPOSE ps && curl -fsS http://127.0.0.1:8080/readyz || true ;;
+  doctor) \$COMPOSE ps && curl -fsS "http://127.0.0.1:\${HTTP_PORT}/readyz" || true ;;
   uninstall) exec \$COMPOSE down "\${2:-}" ;;
   *) echo "Calvik CLI wrapper (\$HOME_DIR). Usage: calvik {up [--full]|down|status|logs|doctor|uninstall}" ;;
 esac

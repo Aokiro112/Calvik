@@ -51,7 +51,7 @@ pub fn calculate_sms_segments(body: &str) -> SmsSegmentInfo {
         let segments = if gsm_septets <= 160 {
             1
         } else {
-            ((gsm_septets + 152) / 153) as i32
+            gsm_septets.div_ceil(153) as i32
         };
         SmsSegmentInfo {
             encoding: "GSM-7",
@@ -63,7 +63,7 @@ pub fn calculate_sms_segments(body: &str) -> SmsSegmentInfo {
         let segments = if utf16_units <= 70 {
             1
         } else {
-            ((utf16_units + 66) / 67) as i32
+            utf16_units.div_ceil(67) as i32
         };
         SmsSegmentInfo {
             encoding: "UCS-2",

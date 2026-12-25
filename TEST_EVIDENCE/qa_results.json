@@ -1,0 +1,345 @@
+{
+  "controlsTested": 122,
+  "checks": [
+    {
+      "id": "SITE-01",
+      "feature": "Public Landing Desktop",
+      "page": "/",
+      "action": "Load / at 1440x900",
+      "expected": "Zero overflow, hero visible",
+      "actual": "h1=\"Voice and messaging API for AI\", overflow=false",
+      "status": "PASS",
+      "evidence": "TEST_EVIDENCE/site-desktop-home.png"
+    },
+    {
+      "id": "SITE-02",
+      "feature": "Install Section Tabs",
+      "page": "/#install",
+      "action": "Switch to Windows tab & Copy",
+      "expected": "Shows install.ps1 command",
+      "actual": "cmdIncludesPs1=true",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "SITE-03",
+      "feature": "Docs Install & Run Guide",
+      "page": "/docs",
+      "action": "Open /docs & toggle Windows tab",
+      "expected": "Shows guide + calvik up --full",
+      "actual": "h1=\"How to install and run Calvik\", hasPs1=true",
+      "status": "PASS",
+      "evidence": "TEST_EVIDENCE/site-desktop-docs.png"
+    },
+    {
+      "id": "SITE-privacy.html",
+      "feature": "Legal Page /privacy.html",
+      "page": "/privacy.html",
+      "action": "Load /privacy.html",
+      "expected": "Non-empty heading, zero errors",
+      "actual": "h1=\"Privacy policy\"",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "SITE-terms.html",
+      "feature": "Legal Page /terms.html",
+      "page": "/terms.html",
+      "action": "Load /terms.html",
+      "expected": "Non-empty heading, zero errors",
+      "actual": "h1=\"Terms of service\"",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "SITE-MOB-01",
+      "feature": "Mobile Hamburger & Drawer",
+      "page": "/ (390x844)",
+      "action": "Open drawer + expand Product + close",
+      "expected": "Drawer opens cleanly without overflow",
+      "actual": "drawerOpen=true, subExpanded=true, overflow=false",
+      "status": "PASS",
+      "evidence": "TEST_EVIDENCE/site-mobile-menu.png"
+    },
+    {
+      "id": "SITE-ERRORS",
+      "feature": "Public Site Console & Network",
+      "page": "All public pages",
+      "action": "Inspect browser console & requests",
+      "expected": "0 console errors, 0 failed requests",
+      "actual": "consoleErrors=0, failedReqs=0",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-AUTH-01",
+      "feature": "Logged-out Redirect Guard",
+      "page": "/overview",
+      "action": "Visit /overview unauthenticated",
+      "expected": "Redirects to /login",
+      "actual": "url=http://127.0.0.1:3002/login",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-AUTH-02",
+      "feature": "Invalid Login Feedback",
+      "page": "/login",
+      "action": "Submit wrong credentials",
+      "expected": "Shows explicit failure without redirect",
+      "actual": "hasError=true",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-REG-01",
+      "feature": "Account Registration & Persist",
+      "page": "/register -> /overview",
+      "action": "Register + reload /overview",
+      "expected": "Creates tenant/wallet and survives reload",
+      "actual": "url=http://127.0.0.1:3002/overview",
+      "status": "PASS",
+      "evidence": "TEST_EVIDENCE/console-overview.png"
+    },
+    {
+      "id": "CON-A11Y-01",
+      "feature": "Keyboard Refresh Activation",
+      "page": "/overview",
+      "action": "Focus + Enter on Refresh metrics",
+      "expected": "Triggers refresh cleanly",
+      "actual": "Triggered via keyboard",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-AUTH-03",
+      "feature": "Logout & Re-Login",
+      "page": "/login",
+      "action": "Log out then sign back in",
+      "expected": "Session cleared & restored",
+      "actual": "url=http://127.0.0.1:3002/overview",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-ORGS-01",
+      "feature": "Organizations CRUD",
+      "page": "/orgs",
+      "action": "Create org + reload",
+      "expected": "Organization persists in DB",
+      "actual": "persisted=true",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-PRJ-01",
+      "feature": "Projects, Mode & Spend Cap",
+      "page": "/projects",
+      "action": "Create, Toggle Mode, Set Cap ($25)",
+      "expected": "Persists mode & $25.00 spend cap",
+      "actual": "Created, toggled, cap updated",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-KEYS-01",
+      "feature": "API Keys Scope Guard, Mint, Copy & Revoke",
+      "page": "/keys",
+      "action": "Empty scope disabled tooltip + create + copy + revoke",
+      "expected": "Disabled tooltip shown; key minted & revoked cleanly",
+      "actual": "tooltip=\"Select at least one permission scope\", revBtnDisabled=true",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-PROV-01",
+      "feature": "Encrypted Provider Vault",
+      "page": "/providers",
+      "action": "Save & Delete encrypted provider secret",
+      "expected": "Encrypted with DEK+AAD & deleted cleanly",
+      "actual": "Saved and deleted",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-AGENTS-01",
+      "feature": "Voice AI Agents CRUD",
+      "page": "/agents",
+      "action": "Create + Delete Voice AI agent",
+      "expected": "Persists & deletes cleanly",
+      "actual": "Created & deleted",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-NUM-01",
+      "feature": "Phone Numbers Provision, Bind & Release",
+      "page": "/numbers",
+      "action": "Provision, bind agent, release DID",
+      "expected": "All DID ops persisted",
+      "actual": "Provisioned, bound, released",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-MSG-01",
+      "feature": "Messaging SMS/WA + Filter + Opt-out Guard",
+      "page": "/messages",
+      "action": "Send SMS & WA, filter, STOP block, clear opt-out",
+      "expected": "SMS+WA delivered, STOP blocks outbound, clear restores",
+      "actual": "All messaging actions verified",
+      "status": "PASS",
+      "evidence": "TEST_EVIDENCE/console-messages.png"
+    },
+    {
+      "id": "CON-WH-01",
+      "feature": "Webhooks HMAC, 500 Retry & Recovery Replay",
+      "page": "/webhooks + /deliveries + /dlq",
+      "action": "200 ping + 500 failure + recover 200 + Replay + Rotate + Delete",
+      "expected": "HMAC valid, stable eventId across retry/replay, dual-signing active",
+      "actual": "hmacOk1=true, retryRow=true, recoveredHmacOk=true, dlqTitle=\"Dead-letter queue is empty\"",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-VOICE-01",
+      "feature": "SIP Crankback + Active Controls + Transcripts & WAV",
+      "page": "/voice + /calls/active + /calls",
+      "action": "Dial failover, DTMF/Mute/Hold/Xfer/Hangup, Inspect, Download WAV",
+      "expected": "2 SIP legs (503->200), monotonic settle, WAV > 44 bytes",
+      "actual": "failoverOk=true, wavSize=16044",
+      "status": "PASS",
+      "evidence": "TEST_EVIDENCE/console-calls.png"
+    },
+    {
+      "id": "CON-VOICE-WS",
+      "feature": "Inbound Call & Voice WebSocket Relay",
+      "page": "POST /v1/calls + WS /v1/voice/relay",
+      "action": "Initiate inbound call & stream WS tts.delta",
+      "expected": "Setup + tts.delta echoed cleanly",
+      "actual": "inboundStatus=201, wsOk=true",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-LOOK-01",
+      "feature": "Number Lookup",
+      "page": "/lookup",
+      "action": "Run E.164 lookup",
+      "expected": "Returns country/carrier metadata",
+      "actual": "Lookup JSON rendered",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-VER-01",
+      "feature": "OTP Verify Invalid + Valid Flow",
+      "page": "/verify",
+      "action": "Start OTP, test wrong code (red alert), test valid code",
+      "expected": "Wrong code shows error box; valid code approves",
+      "actual": "wrongIsRed=true",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-USE-01",
+      "feature": "Usage Analytics",
+      "page": "/usage",
+      "action": "Load & refresh unit breakdown",
+      "expected": "Shows sms.segment + voice.minute",
+      "actual": "hasVoiceUnit=true",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-BILL-01",
+      "feature": "Billing Topup & Compensating Refund",
+      "page": "/billing",
+      "action": "Add $2.00 credit + Issue compensating refund",
+      "expected": "Appends adjustment row & disables duplicate refund",
+      "actual": "hasAdjRow=true, refundedDisabled=true",
+      "status": "PASS",
+      "evidence": "TEST_EVIDENCE/console-billing.png"
+    },
+    {
+      "id": "CON-INV-01",
+      "feature": "Invoices & CSV Ledger Export",
+      "page": "/invoices",
+      "action": "Generate statement + download CSV",
+      "expected": "CSV includes charge & adjustment rows",
+      "actual": "hasCsvHeader=true, hasAdj=true",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-AUD-01",
+      "feature": "Audit Logs Filter & Refresh",
+      "page": "/audit-logs",
+      "action": "Filter billing.refund + refresh",
+      "expected": "Audit trail shows billing.refund",
+      "actual": "Audit event verified",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-SEC-01",
+      "feature": "Security DEK & KEK Rotation",
+      "page": "/security",
+      "action": "Rotate DEK + Re-wrap KEK",
+      "expected": "DEK v2 active & v1 retired",
+      "actual": "Rotation verified",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-PLAY-01",
+      "feature": "API Playground",
+      "page": "/playground",
+      "action": "Select preset + pass ck_ key + Execute",
+      "expected": "HTTP 200 JSON returned",
+      "actual": "Playground executed with ck_ key",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-MOB-01",
+      "feature": "Console Mobile Responsive & Drawer",
+      "page": "/overview (390x844)",
+      "action": "Open mobile sidebar drawer",
+      "expected": "Drawer opens without horizontal overflow",
+      "actual": "navVisible=true, overflow=false",
+      "status": "PASS",
+      "evidence": "TEST_EVIDENCE/console-mobile.png"
+    },
+    {
+      "id": "CON-TAB-01",
+      "feature": "Console Tablet Responsive",
+      "page": "/billing (768x1024)",
+      "action": "Render table at tablet width",
+      "expected": "Zero document horizontal overflow",
+      "actual": "overflow=false",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "BILL-CAP-01",
+      "feature": "Runtime Spend Cap Enforcement",
+      "page": "POST /v1/messages",
+      "action": "Send 8000-micro SMS under 5000-micro spend cap",
+      "expected": "Rejected with HTTP 402",
+      "actual": "status=402",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "CON-ERR-01",
+      "feature": "Console Zero Console/5xx Errors",
+      "page": "All 24 Console routes",
+      "action": "Inspect runtime logs",
+      "expected": "0 uncaught page/console errors, 0 5xx API responses",
+      "actual": "pageErrors=0, consoleErrors=0 (), failed5xx=0",
+      "status": "PASS",
+      "evidence": ""
+    }
+  ]
+}

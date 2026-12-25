@@ -5,7 +5,7 @@ import { ConsoleShell } from "@/components/ConsoleShell";
 import { apiFetch } from "@/lib/api";
 
 export default function LookupPage() {
-  const [phone, setPhone] = useState("+919876543210");
+  const [phone, setPhone] = useState("");
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
