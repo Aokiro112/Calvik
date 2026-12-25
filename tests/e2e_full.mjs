@@ -21,11 +21,11 @@ const findings = [];
 function record(name, ok, detail = "") {
   if (ok) {
     passed += 1;
-    console.log(`  [PASS] ${name}${detail ? ` — ${detail}` : ""}`);
+    console.log(`  [PASS] ${name}${detail ? `: ${detail}` : ""}`);
   } else {
     failed += 1;
     findings.push(`${name}: ${detail}`);
-    console.error(`  [FAIL] ${name}${detail ? ` — ${detail}` : ""}`);
+    console.error(`  [FAIL] ${name}${detail ? `: ${detail}` : ""}`);
   }
 }
 

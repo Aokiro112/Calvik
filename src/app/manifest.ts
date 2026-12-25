@@ -5,7 +5,7 @@ export const dynamic = "force-static";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${SITE_NAME} — Open-Source AI Communications & Mini-CPaaS`,
+    name: `${SITE_NAME}: Open-Source AI Communications & Mini-CPaaS`,
     short_name: SITE_NAME,
     description: DEFAULT_DESCRIPTION,
     start_url: "/",

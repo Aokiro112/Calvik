@@ -5,8 +5,8 @@
 
 ## 1. Surface Summary Counts
 
-- **Public Website Pages Discovered:** 4 (`/`, `/docs`, `/privacy`, `/terms`) — 55 interactive JSX tags across `src/` (`10` buttons, `45` nav/CTA/footer links; 4 core pages tested across `1440x900` and `390x844`).
-- **Developer Console Pages Discovered:** 24 distinct screens + root `/` redirect (`/login`, `/register`, `/overview`, `/orgs`, `/projects`, `/keys`, `/numbers`, `/messages`, `/lookup`, `/verify`, `/voice`, `/calls/active`, `/calls`, `/agents`, `/webhooks`, `/webhooks/deliveries`, `/webhooks/dlq`, `/providers`, `/usage`, `/billing`, `/invoices`, `/audit-logs`, `/security`, `/playground`) — 144 interactive JSX tags across `apps/console/src/` plus 22 `ConsoleShell` sidebar links.
+- **Public Website Pages Discovered:** 4 (`/`, `/docs`, `/privacy`, `/terms`), with 55 interactive JSX tags across `src/` (`10` buttons, `45` nav/CTA/footer links; 4 core pages tested across `1440x900` and `390x844`).
+- **Developer Console Pages Discovered:** 24 distinct screens + root `/` redirect (`/login`, `/register`, `/overview`, `/orgs`, `/projects`, `/keys`, `/numbers`, `/messages`, `/lookup`, `/verify`, `/voice`, `/calls/active`, `/calls`, `/agents`, `/webhooks`, `/webhooks/deliveries`, `/webhooks/dlq`, `/providers`, `/usage`, `/billing`, `/invoices`, `/audit-logs`, `/security`, `/playground`), with 144 interactive JSX tags across `apps/console/src/` plus 22 `ConsoleShell` sidebar links.
 - **Interactive Controls Exercised Live via Playwright:** **122** interactive controls clicked, typed, selected, toggled, copied, confirmed, or downloaded (`TEST_EVIDENCE/qa_results.json`).
 - **API Endpoints Registered (`crates/calvik-api/src/main.rs`):** 56 Axum routes.
 - **CLI Subcommands (`crates/calvik-cli/src/main.rs`):** 11 (`init`, `up`, `down`, `status`, `logs`, `doctor`, `webhook listen`, `dlq replay`, `keys rotate`, `update`, `uninstall`).

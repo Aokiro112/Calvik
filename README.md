@@ -90,16 +90,16 @@ cargo run -p calvik-cli -- init --force
 # Boot infrastructure dependencies in Docker
 docker compose up -d postgres redis nats minio livekit
 
-# Terminal 1 — Rust REST/WS API gateway (:8080, runs SQLx migrations automatically)
+# Terminal 1: Rust REST/WS API gateway (:8080, runs SQLx migrations automatically)
 cargo run --bin calvik-api
 
-# Terminal 2 — Rust background worker (outbox, webhooks, DLQ, billing rollup, SIP reconciler)
+# Terminal 2: Rust background worker (outbox, webhooks, DLQ, billing rollup, SIP reconciler)
 cargo run --bin calvik-worker
 
-# Terminal 3 — Developer Console (:3002)
+# Terminal 3: Developer Console (:3002)
 cd apps/console && npm install && npm run dev -- -p 3002
 
-# Terminal 4 (optional) — Public Landing & Docs site (:3000)
+# Terminal 4 (optional): Public Landing & Docs site (:3000)
 npm install && npm run dev
 ```
 

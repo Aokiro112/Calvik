@@ -174,7 +174,7 @@ export function DocsGuide() {
                 <div className="ui-code__tabs">
                   <span className="ui-code__tab is-on">
                     <i className="ui-code__lang">{current.ext}</i>
-                    {current.label} — Install now
+                    {current.label}: Install now
                   </span>
                   <span className="ui-spacer" />
                   <button

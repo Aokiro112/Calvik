@@ -472,18 +472,18 @@ pub async fn test_agent_turn(
         let msg_lower = req.message.trim().to_ascii_lowercase();
         let (reply, tool_called) = if msg_lower.contains("handoff") || msg_lower.contains("human") {
             (
-                "Transferring you to a human specialist now. [SIMULATED — NO EXTERNAL AI API USED]".to_string(),
+                "Transferring you to a human specialist now. [SIMULATED: NO EXTERNAL AI API USED]".to_string(),
                 Some("agent.handoff".to_string()),
             )
         } else if msg_lower.contains("order") || msg_lower.contains("status") {
             (
-                "Checked order status via local tool: status is shipped. [SIMULATED — NO EXTERNAL AI API USED]".to_string(),
+                "Checked order status via local tool: status is shipped. [SIMULATED: NO EXTERNAL AI API USED]".to_string(),
                 Some("lookup_order".to_string()),
             )
         } else {
             (
                 format!(
-                    "[SIMULATED — NO EXTERNAL AI API USED] ({llm_model}) Acknowledged '{}'. System prompt active.",
+                    "[SIMULATED: NO EXTERNAL AI API USED] ({llm_model}) Acknowledged '{}'. System prompt active.",
                     req.message.trim()
                 ),
                 None,

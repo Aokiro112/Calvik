@@ -106,7 +106,7 @@ impl MessagingProvider for MockMessagingProvider {
                 carrier_cost_micros: 0,
                 raw_response: json!({
                     "simulated": true,
-                    "notice": "SIMULATED — NO REAL SMS OR WHATSAPP SENT",
+                    "notice": "SIMULATED: NO REAL SMS OR WHATSAPP SENT",
                     "status": "failed",
                     "error": "simulated handset delivery failure"
                 }),
@@ -128,9 +128,9 @@ impl MessagingProvider for MockMessagingProvider {
                     raw_response: json!({
                         "simulated": true,
                         "notice": if req.channel == "whatsapp" {
-                            "SIMULATED — NO REAL WHATSAPP MESSAGE SENT"
+                            "SIMULATED: NO REAL WHATSAPP MESSAGE SENT"
                         } else {
-                            "SIMULATED — NO REAL SMS SENT"
+                            "SIMULATED: NO REAL SMS SENT"
                         },
                         "channel": req.channel,
                         "to": req.to_addr,
@@ -286,7 +286,7 @@ impl SipTrunkProvider for MockSipTrunkProvider {
             "invalid" => Ok(sim_sip_result(404, "1 Unallocated number (SIMULATED)", String::new(), false, latency)),
             _ => Ok(sim_sip_result(
                 200,
-                "16 Normal clearing / SIMULATED — NO REAL TELEPHONE CALL MADE",
+                "16 Normal clearing / SIMULATED: NO REAL TELEPHONE CALL MADE",
                 format!("mock_sip_{}", &Uuid::new_v4().simple().to_string()[..12]),
                 true,
                 latency,

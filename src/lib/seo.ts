@@ -9,7 +9,7 @@ export const REPO_URL = "https://github.com/Aokiro112/Calvik";
 export const SITE_NAME = "Calvik";
 
 export const DEFAULT_TITLE =
-  "Calvik — Open-Source AI Voice & Messaging Orchestration";
+  "Calvik: Open-Source AI Voice & Messaging Orchestration";
 
 export const DEFAULT_DESCRIPTION =
   "Calvik is an open-source, self-hostable AI communications and mini-CPaaS platform built on Rust, Axum, PostgreSQL FORCE RLS, NATS JetStream, and LiveKit SIP.";

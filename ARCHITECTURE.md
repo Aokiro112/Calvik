@@ -1,8 +1,8 @@
-# Calvik — Open-Source AI Communications & Mini-CPaaS System Architecture
+# Calvik: Open-Source AI Communications & Mini-CPaaS System Architecture
 
 > **Positioning:** An open-source, self-hostable developer communications & Voice AI orchestration layer (**Rust + Axum + LiveKit SIP + NATS JetStream + PostgreSQL + Python Agents + Next.js**) built on top of licensed telecom carriers and speech/LLM APIs.
 >
-> **Origin:** Designed directly from the teardown insights in the Twilio Product Teardown Report (Section 10: *Practical V1 — A focused mini-CPaaS for AI products*), avoiding the impossible trap of rebuilding the PSTN while owning every high-value software primitive: API gateway, provider abstraction, idempotent transactional outbox, HMAC-signed webhook engine, real-time WebSocket Voice AI bridge, auditable usage ledger, and developer console.
+> **Origin:** Designed directly from the teardown insights in the Twilio Product Teardown Report (Section 10: *Practical V1: A focused mini-CPaaS for AI products*), avoiding the impossible trap of rebuilding the PSTN while owning every high-value software primitive: API gateway, provider abstraction, idempotent transactional outbox, HMAC-signed webhook engine, real-time WebSocket Voice AI bridge, auditable usage ledger, and developer console.
 
 ---
 
@@ -31,7 +31,7 @@ Calvik operates as **one open-source project** with two clean deployment surface
 ### B. Programmable Messaging & Transactional Outbox (`SMS · WhatsApp`)
 - **Unified Messaging Endpoint (`POST /v1/messages`):** Single normalized payload across SMS, WhatsApp templates/session messages, and media attachments.
 - **Strict Payload-Hashed Idempotency:** Required/optional `Idempotency-Key` enforces `request_hash` verification (`409` on payload mismatch, exact replay on retry, `in_progress` lock against concurrent duplicates).
-- **PostgreSQL Transactional Outbox:** Every accepted API write atomically commits the message row + an `outbox_events` row in one ACID transaction, then relays reliably into **NATS JetStream**—zero lost messages even if the broker restarts.
+- **PostgreSQL Transactional Outbox:** Every accepted API write atomically commits the message row + an `outbox_events` row in one ACID transaction, then relays reliably into **NATS JetStream** so no messages are lost even if the broker restarts.
 - **Sender Pools & Smart Routing:** Trait-based provider adapter registry with sticky sender mapping, channel fallback, country compliance metadata (e.g., DLT template IDs / Meta template categories), and automatic GSM-7/UCS-2 segment calculation.
 - **Opt-Out Compliance:** Automated handling of `STOP` / `UNSUBSCRIBE` / `START` inbound keywords at the gateway before dispatch.
 
@@ -108,7 +108,7 @@ flowchart TD
 
 ### Key Sequence Flows
 
-#### Flow 1 — Guaranteed Outbound Message + Webhook Lifecycle
+#### Flow 1: Guaranteed Outbound Message + Webhook Lifecycle
 ```mermaid
 sequenceDiagram
     participant App as Customer App
@@ -134,7 +134,7 @@ sequenceDiagram
     Worker->>App: POST callback + X-Calvik-Signature (HMAC-SHA256)
 ```
 
-#### Flow 2 — Inbound AI Voice Call via LiveKit SIP
+#### Flow 2: Inbound AI Voice Call via LiveKit SIP
 ```mermaid
 sequenceDiagram
     participant Caller as Caller (PSTN)
@@ -287,7 +287,7 @@ All tenant-owned tables enforce `tenant_id` (UUIDv7) + **PostgreSQL Row-Level Se
    - API clients supply `Idempotency-Key`: middleware hashes `(method, path, raw_body)`. Matching key + same hash replays saved `(http_status, response_json)`; different hash returns `409 Conflict`; concurrent `in_progress` returns `409` with `Retry-After: 1`.
    - Carrier status webhooks pass provider HMAC verification, then insert `(provider, provider_event_id)` into `inbound_webhook_dedup` inside the state-update transaction; duplicate carrier retries immediately ACK `200 OK` without spawning outbox events.
 2. **Lease-Fenced Outbound Retries (`locked_until`):**
-   - Workers claim a delivery using `UPDATE webhook_deliveries SET locked_until = now() + interval '30 seconds', lease_owner = $worker WHERE id = $1 AND status IN ('pending','retry_scheduled') AND (locked_until IS NULL OR locked_until < now()) RETURNING *`. If zero rows return, NATS redelivery is silently acked—eliminating parallel duplicate HTTP POSTs.
+   - Workers claim a delivery using `UPDATE webhook_deliveries SET locked_until = now() + interval '30 seconds', lease_owner = $worker WHERE id = $1 AND status IN ('pending','retry_scheduled') AND (locked_until IS NULL OR locked_until < now()) RETURNING *`. If zero rows return, NATS redelivery is silently acked, eliminating parallel duplicate HTTP POSTs.
    - Stable `X-Calvik-Event-Id` persists across all automated retries and manual DLQ replays so customer receivers deduplicate cleanly.
 3. **Jittered Backoff, Circuit Breakers & SSRF Defense:**
    - Backoff schedule `[2s, 10s, 30s, 2m, 10m, 30m, 2h, 6h]` + +/-20% jitter; per-endpoint circuit breaker trips after 10 consecutive `5xx`/timeouts (`open` for 5m) so one offline customer URL cannot starve other tenants; HTTP `410 Gone` disables the endpoint.
@@ -367,32 +367,32 @@ calvik up --prod --domain api.yourdomain.com --email ops@yourdomain.com
 
 To match your planned launch sequence (**Landing Page -> Product Sections -> Installation Command -> Live Open-Source Platform**):
 
-1. **Tier 1 — Marketing Site & Installer Endpoint (`https://calvik.dev`):**
+1. **Tier 1: Marketing Site & Installer Endpoint (`https://calvik.dev`):**
    - Built from `apps/site` (`next.config.ts` with `output: "export"` -> static `out/`).
    - Hosted free/fast on Cloudflare Pages, Vercel, or any Nginx/Caddy server.
    - Section order:
      1. **Hero** (`Every Conversation. One Powerful API.`)
-     2. **`#console`** — Live Tenant Gateway preview
-     3. **`#features`** — 4 Orchestration Layers (Messaging Outbox, LiveKit Voice Bridge, HMAC Webhooks, Usage Ledger)
-     4. **`#voice-ai`** — Real-Time Speech-to-LLM WebSocket Bridge
-     5. **`#stack`** — 6-Layer Modular Stack Architecture
-     6. **`#install`** — Cross-platform One-Command Install (`Linux` / `Windows` tabs + Docker quickstart)
-     7. **`#pricing`** — Cloud Sandbox vs Self-Hosted Linux VPS (Open-Source)
-     8. **`#access`** — API Access Request & Send Snippet
-     9. **`#faq`** — Carriers, Licensing & Open-Source FAQ
+     2. **`#console`**: Live Tenant Gateway preview
+     3. **`#features`**: 4 Orchestration Layers (Messaging Outbox, LiveKit Voice Bridge, HMAC Webhooks, Usage Ledger)
+     4. **`#voice-ai`**: Real-Time Speech-to-LLM WebSocket Bridge
+     5. **`#stack`**: 6-Layer Modular Stack Architecture
+     6. **`#install`**: Cross-platform One-Command Install (`Linux` / `Windows` tabs + Docker quickstart)
+     7. **`#pricing`**: Cloud Sandbox vs Self-Hosted Linux VPS (Open-Source)
+     8. **`#access`**: API Access Request & Send Snippet
+     9. **`#faq`**: Carriers, Licensing & Open-Source FAQ
    - Serves `/install.sh` (`text/plain`) and `/install.ps1` (`text/plain`) directly from `public/` so both `curl` and `irm` work immediately once hosted.
-2. **Tier 2 — Self-Hosted Calvik Engine (`calvik up`):**
+2. **Tier 2: Self-Hosted Calvik Engine (`calvik up`):**
    - Runs locally on **Windows/Linux** (`http://localhost:3000` Console, `http://localhost:8080` Rust API, `ws://localhost:7880` LiveKit) or on a customer's **Linux VPS** behind Caddy HTTPS.
 
 ---
 
 ## 9. Security & Trust Boundaries
 
-1. **Non-Zero-Knowledge Telecom Reality:** Like Twilio, Calvik is an operational communications router—message payloads and voice audio pass through licensed carriers and speech/LLM providers configured by the tenant.
+1. **Non-Zero-Knowledge Telecom Reality:** Like Twilio, Calvik is an operational communications router: message payloads and voice audio pass through licensed carriers and speech/LLM providers configured by the tenant.
 2. **Envelope Encryption & Online Key Rotation:** Tenant credentials (`provider_credentials`) and webhook signing secrets are sealed using KEK-wrapped per-tenant DEKs (AES-256-GCM + tenant/column AAD binding), rotatable online via `calvik keys rotate` without downtime.
 3. **Database-Enforced Multi-Tenancy:** PostgreSQL `FORCE ROW LEVEL SECURITY` scoped per-transaction via `SET LOCAL app.current_tenant_id` backs up API auth middleware against cross-tenant data leaks.
 4. **Webhook Authenticity & SSRF Defense:** Inbound carrier callbacks verify signatures + persist dedup keys; outbound webhooks dual-sign during secret rotation (`X-Calvik-Signature` HMAC-SHA256 + `X-Calvik-Event-Id`) and block private/loopback IP targets at DNS resolution.
-5. **Network Isolation:** PostgreSQL, Redis, and NATS listen strictly on the internal Docker bridge network (`calvik_net`)—never exposed to the public internet in production.
+5. **Network Isolation:** PostgreSQL, Redis, and NATS listen strictly on the internal Docker bridge network (`calvik_net`) and are never exposed to the public internet in production.
 
 ---
 

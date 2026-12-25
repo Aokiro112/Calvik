@@ -1,4 +1,4 @@
-# Calvik — Technical Reference
+# Calvik: Technical Reference
 
 > Calvik is an open-source (Apache-2.0), self-hostable AI communications and mini-CPaaS platform engineered for AI products, voice bots, and multi-tenant developer workloads.
 

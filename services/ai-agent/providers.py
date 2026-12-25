@@ -202,7 +202,7 @@ class LlmAdapter:
             low = user_text.strip().lower()
             if "handoff" in low or "human" in low or "representative" in low:
                 return LlmOutput(
-                    reply_text="Connecting you to a live specialist now. [SIMULATED — NO EXTERNAL AI API USED]",
+                    reply_text="Connecting you to a live specialist now. [SIMULATED: NO EXTERNAL AI API USED]",
                     tool_called="agent.handoff",
                     ttft_ms=max(1, int((time.perf_counter() - t0) * 1000)),
                     provider_mode="simulated",
@@ -210,7 +210,7 @@ class LlmAdapter:
                 )
             if "bye" in low or "goodbye" in low or "hangup" in low:
                 return LlmOutput(
-                    reply_text="Thank you for calling Calvik. Goodbye! [SIMULATED — NO EXTERNAL AI API USED]",
+                    reply_text="Thank you for calling Calvik. Goodbye! [SIMULATED: NO EXTERNAL AI API USED]",
                     tool_called="call.terminate",
                     ttft_ms=max(1, int((time.perf_counter() - t0) * 1000)),
                     provider_mode="simulated",
@@ -221,13 +221,13 @@ class LlmAdapter:
                     if tool_name.lower() in low or "order" in low or "balance" in low:
                         result = fn({"query": user_text})
                         return LlmOutput(
-                            reply_text=f"Tool '{tool_name}' returned {result}. [SIMULATED — NO EXTERNAL AI API USED]",
+                            reply_text=f"Tool '{tool_name}' returned {result}. [SIMULATED: NO EXTERNAL AI API USED]",
                             tool_called=tool_name,
                             ttft_ms=max(1, int((time.perf_counter() - t0) * 1000)),
                             provider_mode="simulated",
                         )
             return LlmOutput(
-                reply_text=f"[SIMULATED — NO EXTERNAL AI API USED] Echo ({self.model}): {user_text.strip()}",
+                reply_text=f"[SIMULATED: NO EXTERNAL AI API USED] Echo ({self.model}): {user_text.strip()}",
                 tool_called=None,
                 ttft_ms=max(1, int((time.perf_counter() - t0) * 1000)),
                 provider_mode="simulated",

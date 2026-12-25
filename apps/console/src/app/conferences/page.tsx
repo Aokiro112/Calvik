@@ -457,7 +457,7 @@ export default function ConferencesPage() {
                         : "border-black/10 bg-white"
                     }`}
                   >
-                    <span className="text-[#63625f]">{ev.at}</span> · <strong>{ev.action}</strong> — {ev.detail}
+                    <span className="text-[#63625f]">{ev.at}</span> · <strong>{ev.action}</strong>: {ev.detail}
                   </li>
                 ))}
               </ul>

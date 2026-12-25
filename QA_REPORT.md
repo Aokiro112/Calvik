@@ -1,4 +1,4 @@
-# Calvik — Independent Full-Product QA & Acceptance Report (Pass 2)
+# Calvik: Independent Full-Product QA & Acceptance Report (Pass 2)
 
 > **Audit Date:** 2026-12-25
 > **Methodology:** Clean service restart, PostgreSQL/Redis/NATS/SeaweedFS/LiveKit verification, Cargo unit & DB integration suites, concurrent load & chaos outage testing, real Chromium/Playwright browser walkthrough across the Public Website (`1440x900` & `390x844`) and all 24 Developer Console routes (`1440x900`, `768x1024`, `390x844`), clean isolated `install.sh` execution, and source-level security audit.
@@ -29,9 +29,9 @@
 
 ## 2. Highlights of Critical Defects Caught & Resolved in Pass 2
 
-1. **Concurrent Tenant PostgreSQL Deadlock (`BUG-07` — Critical):** Under 30 concurrent `POST /v1/messages` calls for the same tenant, `SELECT ... FROM tenant_balances tb JOIN tenants t ... FOR UPDATE` deadlocked against `idempotency_keys` FK locks on `tenants` (28/30 HTTP 500s, `1.0 req/s`). Switching strictly to `FOR UPDATE OF tb` eliminated all deadlocks (**30/30 HTTP `202`**, `0` 5xx, `p50=225.3ms`, `p95=290.5ms`, **`101.3 req/s`**).
+1. **Concurrent Tenant PostgreSQL Deadlock (`BUG-07`, Critical):** Under 30 concurrent `POST /v1/messages` calls for the same tenant, `SELECT ... FROM tenant_balances tb JOIN tenants t ... FOR UPDATE` deadlocked against `idempotency_keys` FK locks on `tenants` (28/30 HTTP 500s, `1.0 req/s`). Switching strictly to `FOR UPDATE OF tb` eliminated all deadlocks (**30/30 HTTP `202`**, `0` 5xx, `p50=225.3ms`, `p95=290.5ms`, **`101.3 req/s`**).
 2. **Enforced Spend Caps & Idempotent Refunds (`BUG-04`, `BUG-05`, `BUG-06`):** `tenants.spend_cap_micros` is now enforced atomically on charges and voice holds, duplicate-proof compensating `'adjustment'` refunds (`reverses_entry_id UNIQUE`) work via API & `/billing` UI, and `0s / $0` failed SIP setups no longer append a bogus `1 voice.minute` usage row.
-3. **Tenant-Scoped KEK Rotation (`BUG-08` — Critical):** `/v1/keys/rotate-kek` now calls `rotate_tenant_kek` scoped to `ctx.tenant_id` instead of failing globally when other tenants hold different KEK versions.
+3. **Tenant-Scoped KEK Rotation (`BUG-08`, Critical):** `/v1/keys/rotate-kek` now calls `rotate_tenant_kek` scoped to `ctx.tenant_id` instead of failing globally when other tenants hold different KEK versions.
 4. **SIP Priority `0` Bug & Trunk Deletion (`BUG-09`, `BUG-10`):** Fixed JavaScript `Number("0") || 10` falsy coercion in `/voice` and added `DELETE /v1/sip-trunks/{id}` so failover (`503 -> 200` 2-leg crankback) works from the UI cleanly.
 5. **UI Error Feedback & Zero Console 404s (`BUG-02`, `BUG-11`):** Added `try/catch` error feedback across all async Console buttons, moved wrong OTP feedback to error state, and added `apps/console/public/favicon.svg` (`0` browser console/network errors across all 28 pages).
 

@@ -28,7 +28,7 @@ Calvik software handles carrier APIs, webhook cryptography, E.164 normalization,
 
 1. **United States Messaging (A2P 10DLC / Toll-Free / Short Code):**
    - Register brand and campaign use-cases with The Campaign Registry (TCR) via Twilio or Telnyx before sending A2P SMS to US recipients.
-   - Honor opt-out keywords (`STOP`, `UNSUBSCRIBE`, `CANCEL`, `END`, `QUIT`) and opt-in (`START`) — enforced locally by Calvik opt-out lists and mirrored at carrier level.
+   - Honor opt-out keywords (`STOP`, `UNSUBSCRIBE`, `CANCEL`, `END`, `QUIT`) and opt-in (`START`), enforced locally by Calvik opt-out lists and mirrored at carrier level.
 2. **India Messaging (TRAI DLT):**
    - Register Entity ID, Header (Sender ID), and pre-approved Content Templates on an approved DLT portal before dispatching domestic India SMS.
 3. **Meta WhatsApp Business Platform:**

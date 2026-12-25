@@ -1,4 +1,4 @@
-# Calvik Independent Audit — Bug Tracker
+# Calvik Independent Audit: Bug Tracker
 
 > Every defect discovered during the Pass 2 independent QA audit (`2026-12-25`), its root cause, exact fix, and post-fix regression verification.
 
