@@ -6,12 +6,12 @@ Calvik acts as a developer-owned communications control plane on top of licensed
 
 ## Key Links
 
-- Overview: https://calvik.dev/
-- Installation & Run Guide: https://calvik.dev/docs
-- Open-Source Contribution Guide: https://calvik.dev/contribute
+- Overview: http://127.0.0.1:3000/
+- Installation & Run Guide: http://127.0.0.1:3000/docs
+- Open-Source Contribution Guide: http://127.0.0.1:3000/contribute
 - GitHub Repository: https://github.com/Aokiro112/Calvik
-- Full Technical Reference for AI Engines: https://calvik.dev/llms-full.txt
-- Sitemap: https://calvik.dev/sitemap.xml
+- Full Technical Reference for AI Engines: http://127.0.0.1:3000/llms-full.txt
+- Sitemap: http://127.0.0.1:3000/sitemap.xml
 
 ## Core Capabilities
 
@@ -23,6 +23,6 @@ Calvik acts as a developer-owned communications control plane on top of licensed
 
 ## Quick Self-Hosted Install
 
-- Linux / macOS: `curl -fsSL https://calvik.dev/install | bash`
+- Linux / macOS: `curl -fsSL https://raw.githubusercontent.com/Aokiro112/Calvik/main/install/install.sh | bash`
 - Windows PowerShell: `irm https://raw.githubusercontent.com/Aokiro112/Calvik/main/install/install.ps1 | iex`
 - Launch Full Stack: `calvik up --full` (boots `calvik-api` on `:8080` and `calvik-console` on `:3002`)

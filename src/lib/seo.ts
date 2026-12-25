@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://calvik.dev"
+  process.env.NEXT_PUBLIC_SITE_URL || "http://127.0.0.1:3000"
 ).replace(/\/$/, "");
 
 export const REPO_URL = "https://github.com/Aokiro112/Calvik";
@@ -209,7 +209,7 @@ export function buildDocsJsonLd() {
             "@type": "HowToStep",
             position: 1,
             name: "Install the calvik CLI and initialize secrets",
-            text: "Run curl -fsSL https://calvik.dev/install | bash on Linux or macOS (or irm https://raw.githubusercontent.com/Aokiro112/Calvik/main/install/install.ps1 | iex on Windows) to install calvik and generate ~/.calvik/.env secrets.",
+            text: `Run curl -fsSL ${SITE_URL}/install | bash on Linux or macOS (or irm https://raw.githubusercontent.com/Aokiro112/Calvik/main/install/install.ps1 | iex on Windows) to install calvik and generate ~/.calvik/.env secrets.`,
           },
           {
             "@type": "HowToStep",

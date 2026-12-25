@@ -2,10 +2,10 @@
 
 > Calvik is an open-source (Apache-2.0), self-hostable AI communications and mini-CPaaS platform engineered for AI products, voice bots, and multi-tenant developer workloads.
 
-- Canonical Site: https://calvik.dev/
+- Canonical Site: http://127.0.0.1:3000/
 - GitHub Repository: https://github.com/Aokiro112/Calvik
-- Docs: https://calvik.dev/docs
-- Contribute: https://calvik.dev/contribute
+- Docs: http://127.0.0.1:3000/docs
+- Contribute: http://127.0.0.1:3000/contribute
 
 ## Positioning & Carrier Model
 
