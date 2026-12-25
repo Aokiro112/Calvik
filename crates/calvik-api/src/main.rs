@@ -249,6 +249,55 @@ fn require_env(name: &str) -> anyhow::Result<String> {
         .ok_or_else(|| anyhow::anyhow!("missing required environment variable '{name}'; run `calvik init` or configure .env"))
 }
 
+fn validate_production_api_env<F>(get_env: F) -> anyhow::Result<()>
+where
+    F: Fn(&str) -> Option<String>,
+{
+    let calvik_env = get_env("CALVIK_ENV").unwrap_or_else(|| "development".into());
+    if !calvik_core::security::is_production_env(&calvik_env) {
+        return Ok(());
+    }
+    let req = |name: &str| -> anyhow::Result<String> {
+        get_env(name)
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| anyhow::anyhow!("production configuration error: missing required '{name}'"))
+    };
+    let db_url = req("DATABASE_URL")?;
+    calvik_core::security::validate_production_secret(
+        "DATABASE_URL",
+        &db_url,
+        &["calvik_dev_password_change_me"],
+    )?;
+    let keks = req("CALVIK_KEKS")?;
+    calvik_core::security::validate_production_secret("CALVIK_KEKS", &keks, &[])?;
+    let jwt = req("CALVIK_JWT_SECRET")?;
+    calvik_core::security::validate_production_secret(
+        "CALVIK_JWT_SECRET",
+        &jwt,
+        &["calvik_local_jwt_secret_change_in_production_64_bytes_minimum"],
+    )?;
+    let lk_key = req("LIVEKIT_API_KEY")?;
+    calvik_core::security::validate_production_secret("LIVEKIT_API_KEY", &lk_key, &["devkey"])?;
+    let lk_sec = req("LIVEKIT_API_SECRET")?;
+    calvik_core::security::validate_production_secret(
+        "LIVEKIT_API_SECRET",
+        &lk_sec,
+        &["devsecret_calvik_local_only_change_in_prod_32chars"],
+    )?;
+    let _ = req("S3_ENDPOINT")?;
+    let _ = req("S3_BUCKET")?;
+    let s3_ak = req("S3_ACCESS_KEY")?;
+    calvik_core::security::validate_production_secret("S3_ACCESS_KEY", &s3_ak, &["calvikadmin"])?;
+    let s3_sk = req("S3_SECRET_KEY")?;
+    calvik_core::security::validate_production_secret(
+        "S3_SECRET_KEY",
+        &s3_sk,
+        &["calvikadminsecret"],
+    )?;
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let _ = dotenvy::dotenv();
@@ -257,6 +306,8 @@ async fn main() -> anyhow::Result<()> {
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
         )
         .init();
+
+    validate_production_api_env(|k| std::env::var(k).ok())?;
 
     let database_url = require_env("DATABASE_URL")?;
     let redis_url = require_env("REDIS_URL")?;
@@ -274,7 +325,7 @@ async fn main() -> anyhow::Result<()> {
     let keyring = KekKeyring::from_env_str(active_kek_id, &raw_keks)?;
 
     let calvik_env = std::env::var("CALVIK_ENV").unwrap_or_else(|_| "development".into());
-    let enable_mock_providers = !calvik_env.eq_ignore_ascii_case("production")
+    let enable_mock_providers = !calvik_core::security::is_production_env(&calvik_env)
         && std::env::var("CALVIK_ENABLE_MOCK_PROVIDERS")
             .map(|v| v == "true" || v == "1")
             .unwrap_or(false);
@@ -792,5 +843,50 @@ mod tests {
         .await;
         assert_eq!(st_h2, StatusCode::OK);
         assert!(h2_res["recording_s3_key"].is_null(), "empty RTP stream must NOT produce synthetic WAV");
+    }
+
+    #[test]
+    fn production_rejects_missing_or_dev_s3_and_livekit_credentials() {
+        use std::collections::HashMap;
+        let mut prod_env: HashMap<&str, &str> = HashMap::from([
+            ("CALVIK_ENV", "production"),
+            ("DATABASE_URL", "postgres://calvik_app:strong_prod_pw@postgres:5432/calvik"),
+            ("CALVIK_KEKS", "v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
+            ("CALVIK_JWT_SECRET", "prod_jwt_secret_64_chars_random_hex_0123456789abcdef0123456789"),
+            ("LIVEKIT_API_KEY", "lk_prod_key_12345"),
+            ("LIVEKIT_API_SECRET", "lk_prod_secret_at_least_32_characters_long"),
+            ("S3_ENDPOINT", "https://s3.us-east-1.amazonaws.com"),
+            ("S3_BUCKET", "calvik-prod-recordings"),
+            ("S3_ACCESS_KEY", "AKIA_PROD_EXAMPLE"),
+            ("S3_SECRET_KEY", "prod_s3_secret_key_value"),
+        ]);
+        assert!(validate_production_api_env(|k| prod_env.get(k).map(|v| (*v).to_string())).is_ok());
+        assert!(routes_voice::resolve_s3_config_with(|k| prod_env.get(k).map(|v| (*v).to_string())).is_ok());
+
+        // Missing or dev S3 credentials must fail in production
+        prod_env.insert("S3_ACCESS_KEY", "calvikadmin");
+        assert!(validate_production_api_env(|k| prod_env.get(k).map(|v| (*v).to_string())).is_err());
+        assert!(routes_voice::resolve_s3_config_with(|k| prod_env.get(k).map(|v| (*v).to_string())).is_err());
+        prod_env.remove("S3_ACCESS_KEY");
+        assert!(routes_voice::resolve_s3_config_with(|k| prod_env.get(k).map(|v| (*v).to_string())).is_err());
+        prod_env.insert("S3_ACCESS_KEY", "AKIA_PROD_EXAMPLE");
+
+        // Dev LiveKit credentials must fail in production
+        prod_env.insert("LIVEKIT_API_KEY", "devkey");
+        assert!(validate_production_api_env(|k| prod_env.get(k).map(|v| (*v).to_string())).is_err());
+        prod_env.insert("LIVEKIT_API_KEY", "lk_prod_key_12345");
+        prod_env.insert("LIVEKIT_API_SECRET", "devsecret_calvik_local_only_change_in_prod_32chars");
+        assert!(validate_production_api_env(|k| prod_env.get(k).map(|v| (*v).to_string())).is_err());
+
+        // Development keeps convenient S3 local fallbacks
+        let dev_env: HashMap<&str, &str> = HashMap::from([
+            ("CALVIK_ENV", "development"),
+            ("S3_ENDPOINT", "http://127.0.0.1:59000"),
+            ("S3_BUCKET", "calvik-recordings"),
+        ]);
+        let (_, _, ak, sk, _) =
+            routes_voice::resolve_s3_config_with(|k| dev_env.get(k).map(|v| (*v).to_string())).unwrap();
+        assert_eq!(ak, "calvikadmin");
+        assert_eq!(sk, "calvikadminsecret");
     }
 }

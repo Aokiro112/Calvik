@@ -9,9 +9,7 @@ const { chromium } = require("playwright-core");
 const API_URL = process.env.API_URL || "http://127.0.0.1:8080";
 const SITE_URL = process.env.SITE_URL || "http://127.0.0.1:3000";
 const CONSOLE_URL = process.env.CONSOLE_URL || "http://127.0.0.1:3002";
-const CHROME_PATH =
-  process.env.CHROME_PATH ||
-  undefined;
+const CHROME_PATH = process.env.CHROME_PATH || undefined;
 
 let controlsTested = 0;
 let passed = 0;
@@ -276,7 +274,11 @@ async function runApiAndNegativeSuite(sinkPort) {
 
 async function runBrowserSuite() {
   console.log("\n=== PART 2: PLAYWRIGHT REAL USER DASHBOARD & SITE WALKTHROUGH ===");
-  const browser = await chromium.launch({ ...(CHROME_PATH ? { executablePath: CHROME_PATH } : {}), headless: true });
+  const launchOpts = { headless: true };
+  if (CHROME_PATH) {
+    launchOpts.executablePath = CHROME_PATH;
+  }
+  const browser = await chromium.launch(launchOpts);
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const page = await ctx.newPage();
 

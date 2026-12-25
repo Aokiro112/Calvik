@@ -17,12 +17,15 @@ out/
 .wrangler/
 .dev.vars
 
-# Local runtime, user reference assets & skill cache (excluded from OSS repo)
+# Local runtime, user reference assets, scratch reports & skill cache (excluded from OSS repo)
 .calvik-data/
 .taste-skill/
 Assests/
 shots/
 public/names.json
+qa*.md
+comparision_*.md
+comparison_*.md
 
 # Python virtualenvs & caches
 services/**/.venv/

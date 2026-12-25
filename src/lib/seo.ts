@@ -209,7 +209,11 @@ export function buildDocsJsonLd() {
             "@type": "HowToStep",
             position: 1,
             name: "Install the calvik CLI and initialize secrets",
-            text: `Run curl -fsSL ${SITE_URL}/install | bash on Linux or macOS (or irm https://raw.githubusercontent.com/Aokiro112/Calvik/main/install/install.ps1 | iex on Windows) to install calvik and generate ~/.calvik/.env secrets.`,
+            text: `Run curl -fsSL ${
+              process.env.NEXT_PUBLIC_SITE_URL
+                ? `${SITE_URL}/install`
+                : "https://raw.githubusercontent.com/Aokiro112/Calvik/main/install/install.sh"
+            } | bash on Linux or macOS (or irm https://raw.githubusercontent.com/Aokiro112/Calvik/main/install/install.ps1 | iex on Windows) to install calvik and generate ~/.calvik/.env secrets.`,
           },
           {
             "@type": "HowToStep",

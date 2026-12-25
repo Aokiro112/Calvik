@@ -1228,14 +1228,45 @@ pub async fn append_transcript(
     Ok((StatusCode::CREATED, Json(json!({ "id": id, "seq_no": seq }))))
 }
 
-fn s3_config() -> ApiResult<(String, String, String, String, String)> {
-    let endpoint = std::env::var("S3_ENDPOINT")
-        .map_err(|_| ApiError(CalvikError::Internal("S3_ENDPOINT is not configured".into())))?;
-    let bucket = std::env::var("S3_BUCKET")
-        .map_err(|_| ApiError(CalvikError::Internal("S3_BUCKET is not configured".into())))?;
-    let access_key = std::env::var("S3_ACCESS_KEY").unwrap_or_else(|_| "calvikadmin".into());
-    let secret_key = std::env::var("S3_SECRET_KEY").unwrap_or_else(|_| "calvikadminsecret".into());
-    let region = std::env::var("S3_REGION").unwrap_or_else(|_| "us-east-1".into());
+pub(crate) fn resolve_s3_config_with<F>(get_env: F) -> ApiResult<(String, String, String, String, String)>
+where
+    F: Fn(&str) -> Option<String>,
+{
+    let env_val = |k: &str| get_env(k).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let calvik_env = env_val("CALVIK_ENV").unwrap_or_else(|| "development".into());
+    let is_prod = calvik_core::security::is_production_env(&calvik_env);
+
+    let endpoint = env_val("S3_ENDPOINT")
+        .ok_or_else(|| ApiError(CalvikError::Internal("S3_ENDPOINT is not configured".into())))?;
+    let bucket = env_val("S3_BUCKET")
+        .ok_or_else(|| ApiError(CalvikError::Internal("S3_BUCKET is not configured".into())))?;
+    let access_key = if is_prod {
+        let ak = env_val("S3_ACCESS_KEY").ok_or_else(|| {
+            ApiError(CalvikError::Internal(
+                "S3_ACCESS_KEY is required in production".into(),
+            ))
+        })?;
+        calvik_core::security::validate_production_secret("S3_ACCESS_KEY", &ak, &["calvikadmin"])?;
+        ak
+    } else {
+        env_val("S3_ACCESS_KEY").unwrap_or_else(|| "calvikadmin".into())
+    };
+    let secret_key = if is_prod {
+        let sk = env_val("S3_SECRET_KEY").ok_or_else(|| {
+            ApiError(CalvikError::Internal(
+                "S3_SECRET_KEY is required in production".into(),
+            ))
+        })?;
+        calvik_core::security::validate_production_secret(
+            "S3_SECRET_KEY",
+            &sk,
+            &["calvikadminsecret"],
+        )?;
+        sk
+    } else {
+        env_val("S3_SECRET_KEY").unwrap_or_else(|| "calvikadminsecret".into())
+    };
+    let region = env_val("S3_REGION").unwrap_or_else(|| "us-east-1".into());
     Ok((
         endpoint.trim_end_matches('/').to_string(),
         bucket.trim_matches('/').to_string(),
@@ -1243,6 +1274,10 @@ fn s3_config() -> ApiResult<(String, String, String, String, String)> {
         secret_key,
         region,
     ))
+}
+
+fn s3_config() -> ApiResult<(String, String, String, String, String)> {
+    resolve_s3_config_with(|k| std::env::var(k).ok())
 }
 
 async fn s3_signed_request(
@@ -1267,10 +1302,10 @@ async fn s3_signed_request(
     for (k, v) in sig_hdrs {
         builder = builder.header(k, v);
     }
-    builder
-        .send()
-        .await
-        .map_err(|e| ApiError(CalvikError::Provider(format!("S3 HTTP error: {e}"))))
+    builder.send().await.map_err(|e| {
+        tracing::error!(detail = %e, "S3 HTTP request failed");
+        ApiError(CalvikError::Provider("S3 storage request failed".into()))
+    })
 }
 
 async fn s3_put_object(s3_key: &str, bytes: &[u8]) -> ApiResult<()> {

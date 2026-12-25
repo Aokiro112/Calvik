@@ -136,6 +136,25 @@ pub fn parse_nats_target(raw: &str) -> NatsTarget {
     }
 }
 
+/// Validates that production deployments never silently fall back to development or template secrets.
+pub fn validate_production_secret(name: &str, value: &str, forbidden_defaults: &[&str]) -> Result<()> {
+    let trimmed = value.trim();
+    if trimmed.is_empty()
+        || trimmed.starts_with("CHANGE_ME_")
+        || trimmed.contains("CHANGE_ME_")
+        || forbidden_defaults.iter().any(|d| trimmed == *d || trimmed.contains(d))
+    {
+        return Err(CalvikError::Validation(format!(
+            "production configuration error: '{name}' must be set to a non-default secret"
+        )));
+    }
+    Ok(())
+}
+
+pub fn is_production_env(calvik_env: &str) -> bool {
+    calvik_env.trim().eq_ignore_ascii_case("production")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

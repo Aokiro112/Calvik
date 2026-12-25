@@ -58,10 +58,32 @@ async fn main() -> anyhow::Result<()> {
         .build()?;
 
     let calvik_env = std::env::var("CALVIK_ENV").unwrap_or_else(|_| "development".into());
-    let enable_mock = !calvik_env.eq_ignore_ascii_case("production")
+    let enable_mock = !calvik_core::security::is_production_env(&calvik_env)
         && std::env::var("CALVIK_ENABLE_MOCK_PROVIDERS")
             .map(|v| v == "true" || v == "1")
             .unwrap_or(false);
+
+    let livekit_url = require_env("LIVEKIT_URL")?;
+    let livekit_api_key = require_env("LIVEKIT_API_KEY")?;
+    let livekit_api_secret = require_env("LIVEKIT_API_SECRET")?;
+    if calvik_core::security::is_production_env(&calvik_env) {
+        calvik_core::security::validate_production_secret(
+            "DATABASE_URL",
+            &database_url,
+            &["calvik_dev_password_change_me"],
+        )?;
+        calvik_core::security::validate_production_secret("CALVIK_KEKS", &raw_keks, &[])?;
+        calvik_core::security::validate_production_secret(
+            "LIVEKIT_API_KEY",
+            &livekit_api_key,
+            &["devkey"],
+        )?;
+        calvik_core::security::validate_production_secret(
+            "LIVEKIT_API_SECRET",
+            &livekit_api_secret,
+            &["devsecret_calvik_local_only_change_in_prod_32chars"],
+        )?;
+    }
 
     let ctx = WorkerCtx {
         pool,
@@ -72,24 +94,27 @@ async fn main() -> anyhow::Result<()> {
         allow_private_webhooks: std::env::var("CALVIK_ALLOW_PRIVATE_WEBHOOKS")
             .map(|v| v == "true" || v == "1")
             .unwrap_or(false),
-        livekit_url: require_env("LIVEKIT_URL")?,
-        livekit_api_key: require_env("LIVEKIT_API_KEY")?,
-        livekit_api_secret: require_env("LIVEKIT_API_SECRET")?,
+        livekit_url,
+        livekit_api_key,
+        livekit_api_secret,
     };
 
     tracing::info!(worker = %ctx.worker_id, "calvik-worker started");
 
+    let nats_target = calvik_core::security::parse_nats_target(&nats_url);
     let nats_client = match connect_nats_url(&nats_url).await {
         Ok(nc) => {
-            tracing::info!("connected to NATS JetStream at {nats_url}");
+            log_nats_startup(&nats_url, Ok(()));
             ensure_jetstream_streams(&nc).await;
             Some(nc)
         }
         Err(e) => {
-            tracing::warn!("NATS unavailable on startup ({e}); running outbox direct-fallback mode");
+            let err_msg = e.to_string();
+            log_nats_startup(&nats_url, Err(&err_msg));
             None
         }
     };
+    let _ = nats_target;
 
     // Spawn 1. Outbox relay (publishes to NATS or processes inline if NATS down)
     let c1 = ctx.clone();
@@ -640,6 +665,18 @@ async fn call_reconciler_loop(ctx: WorkerCtx) {
     }
 }
 
+fn sanitized_nats_server_url(nats_url: &str) -> String {
+    calvik_core::security::parse_nats_target(nats_url).server_url
+}
+
+fn log_nats_startup(nats_url: &str, result: std::result::Result<(), &str>) {
+    let server = sanitized_nats_server_url(nats_url);
+    match result {
+        Ok(()) => tracing::info!(%server, "connected to NATS JetStream"),
+        Err(e) => tracing::warn!(%server, "NATS unavailable on startup ({e}); running outbox direct-fallback mode"),
+    }
+}
+
 async fn connect_nats_url(
     nats_url: &str,
 ) -> Result<async_nats::Client, async_nats::ConnectError> {
@@ -659,11 +696,55 @@ async fn connect_nats_url(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use calvik_adapters::providers::LiveCarrierRegistry;
+    use std::io::Write;
+    use std::sync::{Arc, Mutex};
+    use tracing_subscriber::fmt::MakeWriter;
+
+    #[derive(Clone)]
+    struct BufWriter(Arc<Mutex<Vec<u8>>>);
+
+    struct GuardWriter(Arc<Mutex<Vec<u8>>>);
+
+    impl Write for GuardWriter {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl<'a> MakeWriter<'a> for BufWriter {
+        type Writer = GuardWriter;
+        fn make_writer(&'a self) -> Self::Writer {
+            GuardWriter(self.0.clone())
+        }
+    }
 
     #[test]
     fn worker_mock_registry_respects_flag() {
         assert!(!LiveCarrierRegistry::new().mock_enabled());
         assert!(LiveCarrierRegistry::with_mock_enabled(true).mock_enabled());
+    }
+
+    #[test]
+    fn nats_startup_logs_never_contain_credentials() {
+        let buf = Arc::new(Mutex::new(Vec::new()));
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(BufWriter(buf.clone()))
+            .with_ansi(false)
+            .finish();
+        let secret_url = "nats://calvik:super_secret_nats_pw_999@nats:4222";
+        tracing::subscriber::with_default(subscriber, || {
+            log_nats_startup(secret_url, Ok(()));
+            log_nats_startup(secret_url, Err("connection refused"));
+        });
+        let logged = String::from_utf8(buf.lock().unwrap().clone()).unwrap();
+        assert!(logged.contains("nats://nats:4222"), "expected sanitized server URL in logs: {logged}");
+        assert!(!logged.contains("super_secret_nats_pw_999"), "NATS password leaked in logs: {logged}");
+        assert!(!logged.contains("calvik:super_secret"), "NATS userinfo leaked in logs: {logged}");
     }
 }
