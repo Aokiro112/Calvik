@@ -1,24 +1,72 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import { KitBootstrap } from "@/components/KitBootstrap";
+import {
+  DEFAULT_DESCRIPTION,
+  DEFAULT_KEYWORDS,
+  DEFAULT_TITLE,
+  REPO_URL,
+  SITE_NAME,
+  SITE_URL,
+} from "@/lib/seo";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Calvik: voice and messaging orchestration for AI products",
-  description:
-    "Calvik routes outbound SMS, WhatsApp, and LiveKit SIP calls to your AI agents over WebSockets with a PostgreSQL usage ledger.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: DEFAULT_TITLE,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: DEFAULT_DESCRIPTION,
+  applicationName: SITE_NAME,
+  category: "Developer Tools",
+  keywords: DEFAULT_KEYWORDS,
+  authors: [{ name: "Calvik Contributors", url: REPO_URL }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  alternates: {
+    canonical: "/",
+    languages: {
+      en: "/",
+      "x-default": "/",
+    },
+  },
   icons: {
     icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
   },
   openGraph: {
     type: "website",
-    title: "Calvik: voice and messaging orchestration for AI products",
+    locale: "en_US",
+    siteName: SITE_NAME,
+    url: "/",
+    title: DEFAULT_TITLE,
     description:
       "Programmable voice, messaging, webhook queues, and tenant usage ledgers on a self-hostable Rust and LiveKit SIP stack.",
-    images: ["/share.jpg"],
+    images: [
+      {
+        url: "/share.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Calvik open-source AI voice and messaging orchestration platform",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: ["/share.jpg"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
   },
   other: {
     "site-kind": "software",
@@ -78,6 +126,12 @@ export default function RootLayout({
         <link
           rel="modulepreload"
           href="/assets/moments/word-highlight/moment.js"
+        />
+        <link
+          rel="alternate"
+          type="text/plain"
+          href="/llms.txt"
+          title="Calvik LLMs Summary"
         />
       </head>
       <body suppressHydrationWarning>

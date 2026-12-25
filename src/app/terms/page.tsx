@@ -1,5 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
+import { buildPageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Terms of Service",
+  description:
+    "Carrier compliance, sender registration, and metered usage terms for the Calvik orchestration software.",
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (

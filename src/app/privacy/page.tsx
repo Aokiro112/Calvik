@@ -1,5 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
+import { buildPageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Privacy Policy",
+  description:
+    "How self-hosted Calvik stores tenant API keys, routing metadata, recordings, and usage ledger entries.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (

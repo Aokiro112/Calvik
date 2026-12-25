@@ -1,21 +1,4 @@
-const FAQ_ITEMS = [
-  {
-    q: "Does Calvik operate its own telecom carrier network?",
-    a: "No. Calvik is a software orchestration layer. You connect licensed SMS, WhatsApp, and SIP trunk providers through isolated per-tenant adapters.",
-  },
-  {
-    q: "How do AI voice agents connect to phone calls?",
-    a: "LiveKit SIP bridges inbound or outbound carrier audio to a Python LiveKit Agents runtime over WebSockets, managing speech-to-text, LLM turns, and interruptions.",
-  },
-  {
-    q: "How does Calvik handle failed webhook deliveries?",
-    a: "Outbound events write to a PostgreSQL outbox and publish to NATS JetStream. Failed callbacks retry with backoff, move to a dead-letter queue, and replay on demand.",
-  },
-  {
-    q: "Can we self-host the Calvik stack on a Linux VPS?",
-    a: "Yes. The Rust Axum gateway, PostgreSQL, Redis, NATS JetStream, LiveKit SIP, and Python workers package into Docker containers for a Linux VPS.",
-  },
-];
+import { FAQ_ITEMS } from "@/lib/seo";
 
 export function FaqSection() {
   return (
